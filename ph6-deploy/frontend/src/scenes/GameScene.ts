@@ -17,7 +17,8 @@ import { BossBar } from '../objects/BossBar'
 import { VirtualDpad } from '../objects/VirtualDpad'
 import { SoundManager } from '../audio/SoundManager'
 import { LEVELS } from '../data/levels'
-import { BossData } from '../types'
+import { loadGame, saveLevelStart, saveLifeLost, clearGame, getBestScore, recordScore } from '../data/storage'
+import { BossData, PlayerPower } from '../types'
 import { GameState, resetGameState } from '../data/GameState'
 import {
   GAME_HEIGHT,
@@ -87,6 +88,9 @@ export class GameScene extends Phaser.Scene {
   private dpad!: VirtualDpad
   private isMobile: boolean = false
 
+  // Personal best when this run began, to tell whether the run beat it
+  private bestBeforeRun: number = 0
+
   // Level runtime groups — destroyed and recreated per loadLevel()
   private platforms!: Phaser.Physics.Arcade.StaticGroup
   private movingPlatforms: MovingPlatform[] = []
@@ -140,12 +144,21 @@ export class GameScene extends Phaser.Scene {
     super({ key: 'GameScene' })
   }
 
-  create(data?: { restart?: boolean }): void {
+  create(data?: { restart?: boolean; continue?: boolean }): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
 
     if (data?.restart) {
       resetGameState()
     }
+    const save = data?.continue ? loadGame() : null
+    if (save) {
+      resetGameState()
+      GameState.currentLevelIndex = save.levelIndex
+      GameState.score = save.score
+      GameState.coins = save.coins
+      GameState.lives = save.lives
+    }
+    this.bestBeforeRun = getBestScore()
 
     this.isMobile = this.registry.get('isMobile') as boolean
 
@@ -169,13 +182,13 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Load first level (or current level on restart)
-    this.loadLevel(GameState.currentLevelIndex)
+    this.loadLevel(GameState.currentLevelIndex, save?.power)
   }
 
   // ══════════════════════════════════════════════════════════════════════
   // LOAD LEVEL — tech contract 4.7 + scene checklist section 6
   // ══════════════════════════════════════════════════════════════════════
-  loadLevel(levelIndex: number): void {
+  loadLevel(levelIndex: number, savedPower?: PlayerPower): void {
     // Step 1: validate target level
     if (levelIndex < 0 || levelIndex >= LEVELS.length) {
       return
@@ -280,9 +293,11 @@ export class GameScene extends Phaser.Scene {
     this.registerPhysics()
 
     // Step 19: reset player to level start, keeping the power from the previous level
-    const power = this.player.getPower()
+    const power = savedPower ?? this.player.getPower()
     this.player.resetPlayer(PLAYER_START_X, PLAYER_START_Y)
     this.player.setPower(power)
+    saveLevelStart(power)
+    recordScore(GameState.score)
     this.player.activateSpawnProtection()
 
     // Step 20: update camera bounds
@@ -688,8 +703,12 @@ export class GameScene extends Phaser.Scene {
           this.soundManager.stopMusic()
         }
 
+        clearGame()
+        recordScore(GameState.score)
+
         // Launch WinScene
         this.scene.launch('WinScene', {
+          isRecord: GameState.score > this.bestBeforeRun,
           score: GameState.score,
           lives: GameState.lives
         })
@@ -942,6 +961,8 @@ export class GameScene extends Phaser.Scene {
 
     this.events.emit('timerStop')
     GameState.lives--
+    saveLifeLost()
+    recordScore(GameState.score)
     this.events.emit('livesChanged', GameState.lives)
 
     // PH6: Die sound — tech contract 4.11
@@ -961,7 +982,10 @@ export class GameScene extends Phaser.Scene {
       this.respawnTimer = this.time.delayedCall(DEATH_RESTART_DELAY_MS, () => {
         this.respawnTimer = null
         this.scene.stop('HUDScene')
-        this.scene.start('GameOverScene', { score: GameState.score })
+        this.scene.start('GameOverScene', {
+          score: GameState.score,
+          isRecord: GameState.score > this.bestBeforeRun
+        })
       })
     } else {
       this.doRespawn()
@@ -986,6 +1010,8 @@ export class GameScene extends Phaser.Scene {
     this.isDying = true
     this.events.emit('timerStop')
     GameState.lives--
+    saveLifeLost()
+    recordScore(GameState.score)
     this.events.emit('livesChanged', GameState.lives)
 
     // PH6: Die sound — tech contract 4.11
@@ -1004,7 +1030,10 @@ export class GameScene extends Phaser.Scene {
       this.respawnTimer = this.time.delayedCall(DEATH_RESTART_DELAY_MS, () => {
         this.respawnTimer = null
         this.scene.stop('HUDScene')
-        this.scene.start('GameOverScene', { score: GameState.score })
+        this.scene.start('GameOverScene', {
+          score: GameState.score,
+          isRecord: GameState.score > this.bestBeforeRun
+        })
       })
     } else {
       this.respawnTimer = this.time.delayedCall(DEATH_RESTART_DELAY_MS, () => {
