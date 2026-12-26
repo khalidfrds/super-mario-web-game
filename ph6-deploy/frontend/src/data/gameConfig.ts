@@ -32,6 +32,10 @@ export const PLAYER_ACCEL = 900
 export const PLAYER_DECEL = 1200
 export const PLAYER_TURN_DECEL = 1800
 export const PLAYER_AIR_CONTROL = 0.7
+// Ice: share of the normal rates while standing on it
+export const ICE_ACCEL_FACTOR = 0.6
+export const ICE_DECEL_FACTOR = 0.25
+export const ICE_TURN_FACTOR = 0.4
 // Longest frame used for acceleration, so a lag spike does not jump to full speed
 export const PLAYER_MAX_ACCEL_STEP_MS = 50
 // Touch has no Shift: holding a direction this long starts a run
@@ -116,6 +120,8 @@ export const SUCCESS_COLOR = '#27AE60'
 // Level backgrounds
 export const SKY_COLOR = '#5C94FC'
 export const CAVE_COLOR = '#1A1A2E'
+export const DESERT_COLOR = '#7A4B8C'
+export const SNOW_COLOR = '#3E6FA8'
 export const CASTLE_COLOR = '#2C1810'
 
 // Player start position
@@ -337,8 +343,8 @@ export const BLOCK_COIN_DISPLAY_MS = 500
 
 // PH5 — Level transition
 export const LEVEL_TRANSITION_DELAY_MS = 1500
-export const LEVEL_COUNT = 3
-export const LAST_LEVEL_INDEX = 2
+export const LEVEL_COUNT = 5
+export const LAST_LEVEL_INDEX = LEVEL_COUNT - 1
 
 // PH5 — Checkpoint visual
 export const CHECKPOINT_LINE_WIDTH = 4
@@ -364,9 +370,15 @@ export const SCENE_BUTTON_DELAY_MS = 500
 export const L2_ID = 2
 export const L2_WIDTH = 8120
 
-// PH5 — Level 3 layout constants
+// Level 3 (desert) and level 4 (snow) layout constants
 export const L3_ID = 3
-export const L3_WIDTH = 10920
+export const L3_WIDTH = 8820
+export const L4_ID = 4
+export const L4_WIDTH = 9380
+
+// Level 5 (castle) layout constants
+export const L5_ID = 5
+export const L5_WIDTH = 10920
 
 // Level blueprint data. Units are tiles; height 0 is the ground, height N is the top of a tile N rows up.
 // Design rules that keep levels beatable (jump is ~2.2 tiles high, ~2.8 long walking, ~4.2 running):
@@ -448,11 +460,98 @@ export const L2_CHECKPOINT_COL = 54
 export const L2_FLAG_COL = 112
 
 export const L3_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
+  { startCol: 0, count: 16 }, { startCol: 18, count: 18 }, { startCol: 42, count: 16 },
+  { startCol: 61, count: 4 }, { startCol: 68, count: 18 }, { startCol: 92, count: 16 },
+  { startCol: 110, count: 16 }
+]
+// Stepped pyramids at 6 and 46
+export const L3_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
+  { startCol: 6, heightAbove: 1, count: 5 }, { startCol: 7, heightAbove: 2, count: 3 },
+  { startCol: 8, heightAbove: 3, count: 1 }, { startCol: 23, heightAbove: 2, count: 3 },
+  { startCol: 27, heightAbove: 3, count: 3 }, { startCol: 46, heightAbove: 1, count: 7 },
+  { startCol: 47, heightAbove: 2, count: 5 }, { startCol: 48, heightAbove: 3, count: 3 },
+  { startCol: 72, heightAbove: 1, count: 1 }, { startCol: 73, heightAbove: 2, count: 2 },
+  { startCol: 76, heightAbove: 3, count: 4 }, { startCol: 98, heightAbove: 3, count: 4 },
+  { startCol: 114, heightAbove: 1, count: 3 }, { startCol: 115, heightAbove: 2, count: 2 },
+  { startCol: 116, heightAbove: 3, count: 1 }
+]
+export const L3_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = [
+  { fromCol: 36, fromHeight: 0, toCol: 40, toHeight: 0, speed: 75 },
+  { fromCol: 86, fromHeight: 0, toCol: 90, toHeight: 0, speed: 85 },
+  { fromCol: 95, fromHeight: 0, toCol: 95, toHeight: 3, speed: 60 }
+]
+export const L3_ENEMY_COLS: readonly { type: string; col: number; height: number }[] = [
+  { type: 'goomba', col: 13, height: 0 }, { type: 'goomba', col: 25, height: 0 }, { type: 'koopa', col: 31, height: 0 },
+  { type: 'koopa', col: 55, height: 0 }, { type: 'goomba', col: 78, height: 0 }, { type: 'goomba', col: 78, height: 3 },
+  { type: 'koopa', col: 82, height: 0 }, { type: 'goomba', col: 100, height: 3 }, { type: 'koopa', col: 103, height: 0 },
+  { type: 'goomba', col: 119, height: 0 }
+]
+export const L3_COIN_ROWS: readonly { startCol: number; height: number; count: number }[] = [
+  { startCol: 3, height: 0, count: 2 }, { startCol: 8, height: 3, count: 1 }, { startCol: 16, height: 1, count: 2 },
+  { startCol: 23, height: 2, count: 3 }, { startCol: 27, height: 3, count: 3 }, { startCol: 38, height: 1, count: 2 },
+  { startCol: 43, height: 0, count: 1 }, { startCol: 48, height: 3, count: 3 }, { startCol: 58, height: 1, count: 3 },
+  { startCol: 62, height: 0, count: 2 }, { startCol: 65, height: 1, count: 3 }, { startCol: 73, height: 2, count: 2 },
+  { startCol: 76, height: 3, count: 4 }, { startCol: 88, height: 1, count: 2 }, { startCol: 98, height: 3, count: 4 },
+  { startCol: 104, height: 0, count: 2 }, { startCol: 108, height: 1, count: 2 }, { startCol: 116, height: 3, count: 1 }
+]
+export const L3_QBLOCK_DATA: readonly { col: number; content: string }[] = [
+  { col: 4, content: 'mushroom' }, { col: 20, content: 'coin' }, { col: 32, content: 'flower' },
+  { col: 44, content: 'coin' }, { col: 54, content: 'mushroom' }, { col: 70, content: 'star' },
+  { col: 82, content: 'coin' }, { col: 93, content: 'flower' }, { col: 112, content: 'coin' }
+]
+export const L3_CHECKPOINT_COL = 69
+export const L3_FLAG_COL = 122
+
+// Ice is slippery here, so landings are wider and most gaps are 2-3 tiles
+export const L4_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
+  { startCol: 0, count: 18 }, { startCol: 20, count: 14 }, { startCol: 37, count: 16 },
+  { startCol: 59, count: 16 }, { startCol: 78, count: 6 }, { startCol: 90, count: 18 },
+  { startCol: 111, count: 23 }
+]
+export const L4_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
+  { startCol: 6, heightAbove: 2, count: 3 }, { startCol: 10, heightAbove: 3, count: 3 },
+  { startCol: 24, heightAbove: 1, count: 4 }, { startCol: 25, heightAbove: 2, count: 2 },
+  { startCol: 41, heightAbove: 2, count: 3 }, { startCol: 45, heightAbove: 3, count: 3 },
+  { startCol: 63, heightAbove: 1, count: 1 }, { startCol: 64, heightAbove: 2, count: 2 },
+  { startCol: 67, heightAbove: 3, count: 4 }, { startCol: 97, heightAbove: 3, count: 4 },
+  { startCol: 103, heightAbove: 2, count: 2 }, { startCol: 115, heightAbove: 1, count: 5 },
+  { startCol: 116, heightAbove: 2, count: 3 }, { startCol: 117, heightAbove: 3, count: 1 },
+  { startCol: 123, heightAbove: 2, count: 3 }
+]
+export const L4_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = [
+  { fromCol: 53, fromHeight: 0, toCol: 57, toHeight: 0, speed: 75 },
+  { fromCol: 84, fromHeight: 0, toCol: 88, toHeight: 0, speed: 85 },
+  { fromCol: 94, fromHeight: 0, toCol: 94, toHeight: 3, speed: 60 }
+]
+export const L4_ENEMY_COLS: readonly { type: string; col: number; height: number }[] = [
+  { type: 'goomba', col: 10, height: 0 }, { type: 'koopa', col: 30, height: 0 }, { type: 'goomba', col: 43, height: 0 },
+  { type: 'koopa', col: 48, height: 0 }, { type: 'goomba', col: 68, height: 0 }, { type: 'goomba', col: 69, height: 3 },
+  { type: 'koopa', col: 72, height: 0 }, { type: 'goomba', col: 99, height: 3 }, { type: 'koopa', col: 101, height: 0 },
+  { type: 'goomba', col: 105, height: 0 }, { type: 'koopa', col: 122, height: 0 }, { type: 'goomba', col: 126, height: 0 }
+]
+export const L4_COIN_ROWS: readonly { startCol: number; height: number; count: number }[] = [
+  { startCol: 6, height: 2, count: 3 }, { startCol: 10, height: 3, count: 3 }, { startCol: 18, height: 1, count: 2 },
+  { startCol: 25, height: 2, count: 2 }, { startCol: 34, height: 1, count: 3 }, { startCol: 41, height: 2, count: 3 },
+  { startCol: 45, height: 3, count: 3 }, { startCol: 55, height: 1, count: 2 }, { startCol: 67, height: 3, count: 4 },
+  { startCol: 75, height: 1, count: 3 }, { startCol: 80, height: 0, count: 2 }, { startCol: 86, height: 1, count: 2 },
+  { startCol: 97, height: 3, count: 4 }, { startCol: 103, height: 2, count: 2 }, { startCol: 108, height: 1, count: 3 },
+  { startCol: 117, height: 3, count: 1 }, { startCol: 123, height: 2, count: 3 }
+]
+export const L4_QBLOCK_DATA: readonly { col: number; content: string }[] = [
+  { col: 3, content: 'mushroom' }, { col: 22, content: 'coin' }, { col: 30, content: 'flower' },
+  { col: 39, content: 'coin' }, { col: 50, content: 'star' }, { col: 61, content: 'mushroom' },
+  { col: 72, content: 'coin' }, { col: 92, content: 'flower' }, { col: 113, content: 'mushroom' },
+  { col: 121, content: 'coin' }
+]
+export const L4_CHECKPOINT_COL = 60
+export const L4_FLAG_COL = 130
+
+export const L5_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
   { startCol: 0, count: 16 }, { startCol: 19, count: 12 }, { startCol: 37, count: 14 },
   { startCol: 54, count: 16 }, { startCol: 76, count: 4 }, { startCol: 86, count: 14 },
   { startCol: 103, count: 12 }, { startCol: 117, count: 39 }
 ]
-export const L3_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
+export const L5_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
   { startCol: 5, heightAbove: 1, count: 3 }, { startCol: 6, heightAbove: 2, count: 1 },
   { startCol: 9, heightAbove: 3, count: 3 }, { startCol: 23, heightAbove: 2, count: 4 },
   { startCol: 40, heightAbove: 1, count: 1 }, { startCol: 41, heightAbove: 2, count: 2 },
@@ -462,19 +561,19 @@ export const L3_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number
   { startCol: 126, heightAbove: 1, count: 4 }, { startCol: 127, heightAbove: 2, count: 3 },
   { startCol: 128, heightAbove: 3, count: 2 }
 ]
-export const L3_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = [
+export const L5_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = [
   { fromCol: 31, fromHeight: 0, toCol: 35, toHeight: 0, speed: 80 },
   { fromCol: 70, fromHeight: 0, toCol: 74, toHeight: 0, speed: 80 },
   { fromCol: 80, fromHeight: 0, toCol: 84, toHeight: 0, speed: 100 },
   { fromCol: 89, fromHeight: 0, toCol: 89, toHeight: 3, speed: 60 }
 ]
-export const L3_ENEMY_COLS: readonly { type: string; col: number; height: number }[] = [
+export const L5_ENEMY_COLS: readonly { type: string; col: number; height: number }[] = [
   { type: 'goomba', col: 11, height: 0 }, { type: 'goomba', col: 25, height: 0 }, { type: 'koopa', col: 28, height: 0 },
   { type: 'koopa', col: 47, height: 0 }, { type: 'goomba', col: 65, height: 0 }, { type: 'goomba', col: 94, height: 3 },
   { type: 'koopa', col: 96, height: 0 }, { type: 'goomba', col: 107, height: 0 }, { type: 'koopa', col: 112, height: 0 },
   { type: 'goomba', col: 120, height: 0 }, { type: 'koopa', col: 123, height: 0 }
 ]
-export const L3_COIN_ROWS: readonly { startCol: number; height: number; count: number }[] = [
+export const L5_COIN_ROWS: readonly { startCol: number; height: number; count: number }[] = [
   { startCol: 9, height: 3, count: 3 }, { startCol: 16, height: 1, count: 3 }, { startCol: 20, height: 0, count: 1 },
   { startCol: 23, height: 2, count: 4 }, { startCol: 33, height: 1, count: 2 }, { startCol: 38, height: 0, count: 2 },
   { startCol: 41, height: 2, count: 2 }, { startCol: 44, height: 3, count: 3 }, { startCol: 51, height: 1, count: 3 },
@@ -484,16 +583,16 @@ export const L3_COIN_ROWS: readonly { startCol: number; height: number; count: n
   { startCol: 115, height: 1, count: 2 }, { startCol: 118, height: 0, count: 2 },
   { startCol: 130, height: 0, count: 2 }, { startCol: 150, height: 0, count: 2 }
 ]
-export const L3_QBLOCK_DATA: readonly { col: number; content: string }[] = [
+export const L5_QBLOCK_DATA: readonly { col: number; content: string }[] = [
   { col: 3, content: 'mushroom' }, { col: 21, content: 'flower' }, { col: 48, content: 'coin' },
   { col: 57, content: 'star' }, { col: 67, content: 'coin' }, { col: 87, content: 'mushroom' },
   { col: 105, content: 'flower' }, { col: 121, content: 'star' },
   { col: 132, content: 'mushroom' }, { col: 141, content: 'flower' }
 ]
-export const L3_CHECKPOINT_COL = 55
-export const L3_FLAG_COL = 152
+export const L5_CHECKPOINT_COL = 55
+export const L5_FLAG_COL = 152
 // Castle boss arena, in columns
-export const L3_BOSS = { arenaCol: 134, spawnCol: 145, minCol: 136, maxCol: 147, gateCol: 149 }
+export const L5_BOSS = { arenaCol: 134, spawnCol: 145, minCol: 136, maxCol: 147, gateCol: 149 }
 
 // Bonuses
 export const FLOWER_TEXTURE = 'itemFlower'
@@ -514,6 +613,9 @@ export const DPAD_FIRE_COLOR = 0xff8c42
 
 // Saved in the browser
 export const SAVE_STORAGE_KEY = 'savedGame'
+// Version 1 had three levels, with the castle at index 2
+export const SAVE_VERSION = 2
+export const SAVE_V1_CASTLE_INDEX = 2
 export const BEST_STORAGE_KEY = 'bestScore'
 export const NEW_RECORD_TEXT = 'NEW RECORD!'
 export const FULLSCREEN_TEXT = 'FULL SCREEN'
@@ -573,6 +675,7 @@ export const HINT_Y = 80
 export const HINT_FONT_SIZE = 16
 export const HINT_TEXT_DESKTOP = 'ARROWS: MOVE   SPACE: JUMP   SHIFT: RUN   X: FIRE'
 export const HINT_TEXT_MOBILE = 'HOLD AN ARROW TO RUN'
+export const HINT_TEXT_ICE = 'SLIPPERY ICE: BRAKE EARLY!'
 
 // Coins on platforms sit within reach of a standing player
 export const COIN_ABOVE_PLATFORM = 35
@@ -591,7 +694,11 @@ export const BACKDROP_COLORS = {
   cloud: 0x9dbefd,
   hills: { far: 0x5488e8, near: 0x4a9a8c },
   cave: { far: 0x23233c, near: 0x2c2c4a },
-  castle: { far: 0x3a2217, near: 0x482b1d }
+  castle: { far: 0x3a2217, near: 0x482b1d },
+  sun: 0xf2a65a,
+  desert: { far: 0x935c96, near: 0xa8687f },
+  snowcap: 0xc9def2,
+  snow: { far: 0x5583b8, near: 0x6f9aca }
 }
 export const BACKDROP_CLOUDS = [
   { x: 130, y: 110, r: 26 }, { x: 430, y: 75, r: 20 }, { x: 760, y: 130, r: 30 }
@@ -614,6 +721,22 @@ export const BACKDROP_TOWERS_FAR = [
 export const BACKDROP_TOWERS_NEAR = [
   { x: 200, w: 140, h: 160 }, { x: 540, w: 112, h: 190 }, { x: 860, w: 84, h: 150 }
 ]
+
+export const BACKDROP_SUN = { x: 700, y: 120, r: 44 }
+export const BACKDROP_PYRAMIDS = [
+  { x: 210, w: 200, h: 250 }, { x: 500, w: 130, h: 180 }, { x: 840, w: 180, h: 220 }
+]
+export const BACKDROP_DUNES = [
+  { x: 180, top: 105, r: 170 }, { x: 520, top: 130, r: 190 }, { x: 850, top: 110, r: 170 }
+]
+export const BACKDROP_PEAKS_FAR = [
+  { x: 190, w: 180, h: 300 }, { x: 520, w: 200, h: 260 }, { x: 830, w: 180, h: 320 }
+]
+export const BACKDROP_PEAKS_NEAR = [
+  { x: 130, w: 125, h: 170 }, { x: 400, w: 150, h: 200 }, { x: 700, w: 140, h: 160 }, { x: 900, w: 120, h: 185 }
+]
+// Part of a peak covered with snow
+export const BACKDROP_SNOWCAP_SHARE = 0.3
 
 // PH5 — Scene layout divisors
 export const PAUSE_OVERLAY_ALPHA              = 0.8
@@ -643,7 +766,7 @@ export const AUDIO_PATH_DIE = ['assets/audio/die.ogg', 'assets/audio/die.mp3']
 export const MUSIC_VOLUME = 0.35
 
 // Background tracks, rendered by tools/make_music.py
-export const MUSIC_TRACKS = ['music_grass', 'music_cave', 'music_castle', 'music_boss'] as const
+export const MUSIC_TRACKS = ['music_grass', 'music_cave', 'music_desert', 'music_snow', 'music_castle', 'music_boss'] as const
 export const MUSIC_BOSS = 'music_boss'
 export const MUSIC_PATH_PREFIX = 'assets/audio/'
 export const MUSIC_STORAGE_KEY = 'musicEnabled'

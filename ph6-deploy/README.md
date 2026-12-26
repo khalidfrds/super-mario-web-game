@@ -1,7 +1,7 @@
 # 🎮 Super Mario Web Game
 
 A browser-based 2D platformer built with **Phaser 3 + TypeScript + Vite**.  
-3 levels · Enemies · Power-ups · Leaderboard · Desktop + Mobile.
+5 levels · Enemies · Power-ups · Leaderboard · Desktop + Mobile.
 
 ---
 

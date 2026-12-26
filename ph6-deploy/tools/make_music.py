@@ -44,6 +44,30 @@ TRACKS = {
             'A4:2 C5:2 F5:4', 'G5:2 F5:1 D5:1 B4:4', 'E5:3 D5:1 C5:2 A4:2', 'r:4 E4:2 A4:2',
             'D5:3 E5:1 F5:4', 'E5:2 C5:2 A4:4', 'B4:3 C5:1 B4:2 G#4:2', 'E4:4 r:4',
         ]),
+    # Winding eastern scale on D
+    'music_desert': dict(
+        bpm=112, lead='pulse', lead_gain=0.27, bass='bounce', arp_gain=0.08, drums='sand', echo=0.24,
+        chords='D D Eb D Gm Cm Eb D Gm Gm D D Cm Eb D D',
+        melody=[
+            'D5:2 Eb5:1 D5:1 C5:1 D5:1 A4:2', 'F#5:2 G5:1 F#5:1 Eb5:1 D5:1 D5:2',
+            'G5:2 F#5:1 G5:1 Bb5:2 G5:2', 'F#5:1 Eb5:1 D5:2 A4:4',
+            'Bb4:2 D5:1 G5:1 F#5:1 G5:1 D5:2', 'Eb5:2 D5:1 C5:1 G4:4',
+            'Bb4:1 D5:1 Eb5:2 G5:1 F#5:1 Eb5:2', 'D5:3 C5:1 D5:4',
+            'G5:3 A5:1 Bb5:2 A5:2', 'G5:1 F#5:1 G5:2 D5:4',
+            'A5:3 G5:1 F#5:2 Eb5:2', 'D5:1 Eb5:1 F#5:2 A5:4',
+            'G5:2 Eb5:1 D5:1 C5:2 Eb5:2', 'G5:1 F#5:1 Eb5:1 D5:1 Bb4:2 Eb5:2',
+            'F#5:2 Eb5:1 D5:1 C5:1 D5:1 Eb5:2', 'D5:4 r:4',
+        ]),
+    # Light and bell-like, F major
+    'music_snow': dict(
+        bpm=120, lead='bell', lead_gain=0.34, bass='slow', arp_gain=0.11, drums='sleigh', echo=0.34,
+        chords='F C Dm Bb F Am Bb C Dm Am Bb F Gm Bb C C',
+        melody=[
+            'A5:2 F5:1 A5:1 C6:2 A5:2', 'G5:2 E5:1 G5:1 C5:4', 'F5:2 A5:1 F5:1 D5:2 F5:2', 'D5:1 F5:1 Bb5:2 F5:4',
+            'A5:2 F5:1 A5:1 C6:2 A5:2', 'E5:2 A5:1 C6:1 E5:4', 'D5:2 F5:1 Bb5:1 A5:2 G5:2', 'E5:2 G5:2 C5:4',
+            'F5:3 E5:1 D5:2 A4:2', 'E5:3 D5:1 C5:2 A4:2', 'D5:3 F5:1 Bb5:2 F5:2', 'A5:4 F5:2 C5:2',
+            'G5:2 Bb5:1 G5:1 D5:2 G5:2', 'F5:2 D5:1 F5:1 Bb5:4', 'G5:1 E5:1 C5:1 E5:1 G5:2 C6:2', 'Bb5:2 G5:2 E5:2 r:2',
+        ]),
     # Stern march, D minor
     'music_castle': dict(
         bpm=116, lead='pulse', lead_gain=0.26, bass='march', arp_gain=0.08, drums='march', echo=0.25,
@@ -78,7 +102,8 @@ BASS = {
     'drive': [(i, 0.8, 12 if i in (3, 6) else 0) for i in range(8)],
 }
 # Drum patterns per eighth: k = kick, s = snare, h = hat, . = nothing
-DRUMS = {'pop': 'khshkhsh', 'drip': 'h....h..', 'march': 'k.hkk.ss', 'rock': 'khshkksh'}
+DRUMS = {'pop': 'khshkhsh', 'drip': 'h....h..', 'march': 'k.hkk.ss', 'rock': 'khshkksh',
+         'sand': 'k.hkh.sh', 'sleigh': 'h.hhh.hh'}
 
 
 def midi(note):
@@ -108,7 +133,7 @@ def tone(pitch, seconds, kind):
         out += amp * np.sin(k * phase)
     attack = np.minimum(t / 0.006, 1)
     release = np.minimum((seconds - t) / 0.03, 1)
-    decay = {'pulse': 1.6, 'triangle': 0.8, 'soft': 1.8, 'pluck': 9}.get(kind, 2)
+    decay = {'pulse': 1.6, 'triangle': 0.8, 'soft': 1.8, 'pluck': 9, 'bell': 4}.get(kind, 2)
     return out * attack * np.clip(release, 0, 1) * np.exp(-decay * t)
 
 
@@ -141,7 +166,7 @@ def render(track):
             note, length = item.split(':')
             if note != 'r':
                 put(wet, bar * 8 + position, tone(midi(note), int(length) * eighth * 0.94, track['lead']),
-                    track['lead_gain'] * (1.7 if track['lead'] == 'soft' else 1))
+                    track['lead_gain'] * (1.7 if track['lead'] in ('soft', 'bell') else 1))
             position += int(length)
         assert position == 8, f'bar {bar + 1} has {position} eighths: {line}'
 

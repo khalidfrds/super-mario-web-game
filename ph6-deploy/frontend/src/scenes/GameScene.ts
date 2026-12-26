@@ -76,6 +76,7 @@ import {
   HINT_FONT_SIZE,
   HINT_TEXT_DESKTOP,
   HINT_TEXT_MOBILE,
+  HINT_TEXT_ICE,
   UI_TEXT_COLOR,
   CENTER_ORIGIN,
   SOUND_MANAGER_KEY,
@@ -235,8 +236,9 @@ export class GameScene extends Phaser.Scene {
     this.movingPlatforms = level.movingPlatforms.map((data) => new MovingPlatform(this, data))
     this.backdrop = new Backdrop(this, level.backdrop)
 
-    if (levelIndex === 0) {
-      const text = this.isMobile ? HINT_TEXT_MOBILE : HINT_TEXT_DESKTOP
+    if (levelIndex === 0 || level.slippery) {
+      const controls = this.isMobile ? HINT_TEXT_MOBILE : HINT_TEXT_DESKTOP
+      const text = level.slippery ? HINT_TEXT_ICE : controls
       this.hint = this.add.text(HINT_X, HINT_Y, text, {
         fontSize: HINT_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
       }).setOrigin(CENTER_ORIGIN)
@@ -296,6 +298,7 @@ export class GameScene extends Phaser.Scene {
     const power = savedPower ?? this.player.getPower()
     this.player.resetPlayer(PLAYER_START_X, PLAYER_START_Y)
     this.player.setPower(power)
+    this.player.setOnIce(level.slippery === true)
     saveLevelStart(power)
     recordScore(GameState.score)
     this.player.activateSpawnProtection()

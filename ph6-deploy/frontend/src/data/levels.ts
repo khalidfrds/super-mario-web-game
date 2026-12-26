@@ -1,10 +1,12 @@
 // src/data/levels.ts
-// Level configurations — PH5: three full levels
+// Level configurations — five levels, the castle with the boss is last
 
 import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData, MovingPlatformData, BlockContent, BossData } from '../types'
 import {
   SKY_COLOR,
   CAVE_COLOR,
+  DESERT_COLOR,
+  SNOW_COLOR,
   CASTLE_COLOR,
   TILE_SIZE,
   GAME_HEIGHT,
@@ -22,6 +24,26 @@ import {
   L2_WIDTH,
   L3_ID,
   L3_WIDTH,
+  L3_GROUND_SECTIONS,
+  L3_FLOAT_SECTIONS,
+  L3_ENEMY_COLS,
+  L3_COIN_ROWS,
+  L3_MOVING_PLATFORMS,
+  L3_QBLOCK_DATA,
+  L3_CHECKPOINT_COL,
+  L3_FLAG_COL,
+  L4_ID,
+  L4_WIDTH,
+  L4_GROUND_SECTIONS,
+  L4_FLOAT_SECTIONS,
+  L4_ENEMY_COLS,
+  L4_COIN_ROWS,
+  L4_MOVING_PLATFORMS,
+  L4_QBLOCK_DATA,
+  L4_CHECKPOINT_COL,
+  L4_FLAG_COL,
+  L5_ID,
+  L5_WIDTH,
   L1_GROUND_SECTIONS,
   L1_FLOAT_SECTIONS,
   L1_ENEMY_COLS,
@@ -38,15 +60,15 @@ import {
   L2_QBLOCK_DATA,
   L2_CHECKPOINT_COL,
   L2_FLAG_COL,
-  L3_GROUND_SECTIONS,
-  L3_FLOAT_SECTIONS,
-  L3_ENEMY_COLS,
-  L3_COIN_ROWS,
-  L3_MOVING_PLATFORMS,
-  L3_QBLOCK_DATA,
-  L3_CHECKPOINT_COL,
-  L3_FLAG_COL,
-  L3_BOSS,
+  L5_GROUND_SECTIONS,
+  L5_FLOAT_SECTIONS,
+  L5_ENEMY_COLS,
+  L5_COIN_ROWS,
+  L5_MOVING_PLATFORMS,
+  L5_QBLOCK_DATA,
+  L5_CHECKPOINT_COL,
+  L5_FLAG_COL,
+  L5_BOSS,
   BOSS_BODY_H
 } from './gameConfig'
 
@@ -162,7 +184,7 @@ function buildQuestionBlocks(
 }
 
 // Helper: boss arena from columns
-function buildBoss(cols: typeof L3_BOSS): BossData {
+function buildBoss(cols: typeof L5_BOSS): BossData {
   const centerX = (col: number): number => col * TILE_SIZE + TILE_HALF
   return {
     x: centerX(cols.spawnCol),
@@ -209,21 +231,56 @@ export const LEVELS: LevelConfig[] = [
     checkpointX: L2_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L2_FLAG_COL * TILE_SIZE + TILE_HALF
   },
-  // L3 — Castle
+  // L3 — Desert
   {
     id: L3_ID,
+    name: 'Desert',
+    bgColor: DESERT_COLOR,
+    backdrop: 'desert',
+    music: 'music_desert',
+    width: L3_WIDTH,
+    platforms: buildPlatforms(L3_GROUND_SECTIONS, L3_FLOAT_SECTIONS, 'sand'),
+    movingPlatforms: buildMovingPlatforms(L3_MOVING_PLATFORMS, 'sand'),
+    enemies: buildEnemies(L3_ENEMY_COLS),
+    coins: buildCoins(L3_COIN_ROWS),
+    questionBlocks: buildQuestionBlocks(L3_QBLOCK_DATA),
+    boss: null,
+    checkpointX: L3_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
+    flagX: L3_FLAG_COL * TILE_SIZE + TILE_HALF
+  },
+  // L4 — Snow
+  {
+    id: L4_ID,
+    name: 'Snowy Peaks',
+    bgColor: SNOW_COLOR,
+    backdrop: 'snow',
+    music: 'music_snow',
+    width: L4_WIDTH,
+    platforms: buildPlatforms(L4_GROUND_SECTIONS, L4_FLOAT_SECTIONS, 'snow'),
+    movingPlatforms: buildMovingPlatforms(L4_MOVING_PLATFORMS, 'snow'),
+    enemies: buildEnemies(L4_ENEMY_COLS),
+    coins: buildCoins(L4_COIN_ROWS),
+    questionBlocks: buildQuestionBlocks(L4_QBLOCK_DATA),
+    slippery: true,
+    boss: null,
+    checkpointX: L4_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
+    flagX: L4_FLAG_COL * TILE_SIZE + TILE_HALF
+  },
+  // L5 — Castle
+  {
+    id: L5_ID,
     name: 'Castle',
     bgColor: CASTLE_COLOR,
     backdrop: 'castle',
     music: 'music_castle',
-    width: L3_WIDTH,
-    platforms: buildPlatforms(L3_GROUND_SECTIONS, L3_FLOAT_SECTIONS, 'castle'),
-    movingPlatforms: buildMovingPlatforms(L3_MOVING_PLATFORMS, 'castle'),
-    enemies: buildEnemies(L3_ENEMY_COLS),
-    coins: buildCoins(L3_COIN_ROWS),
-    questionBlocks: buildQuestionBlocks(L3_QBLOCK_DATA),
-    boss: buildBoss(L3_BOSS),
-    checkpointX: L3_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
-    flagX: L3_FLAG_COL * TILE_SIZE + TILE_HALF
+    width: L5_WIDTH,
+    platforms: buildPlatforms(L5_GROUND_SECTIONS, L5_FLOAT_SECTIONS, 'castle'),
+    movingPlatforms: buildMovingPlatforms(L5_MOVING_PLATFORMS, 'castle'),
+    enemies: buildEnemies(L5_ENEMY_COLS),
+    coins: buildCoins(L5_COIN_ROWS),
+    questionBlocks: buildQuestionBlocks(L5_QBLOCK_DATA),
+    boss: buildBoss(L5_BOSS),
+    checkpointX: L5_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
+    flagX: L5_FLAG_COL * TILE_SIZE + TILE_HALF
   }
 ]
