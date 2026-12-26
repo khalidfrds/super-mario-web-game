@@ -2,8 +2,23 @@
 // ALL numeric constants for the project. No hardcoded values elsewhere.
 
 // Game dimensions
-export const GAME_WIDTH = 800
 export const GAME_HEIGHT = 400
+export const GAME_MIN_WIDTH = 800
+export const GAME_MAX_WIDTH = 960
+
+// Phones are wider than 2:1. Show more of the level there instead of black bars.
+function pickGameWidth(): number {
+  if (typeof window === 'undefined' || !window.matchMedia('(pointer: coarse)').matches) {
+    return GAME_MIN_WIDTH
+  }
+  const long = Math.max(screen.width, screen.height)
+  const short = Math.min(screen.width, screen.height)
+  const width = Math.round(GAME_HEIGHT * long / short / 2) * 2
+  return Math.min(GAME_MAX_WIDTH, Math.max(GAME_MIN_WIDTH, width))
+}
+export const GAME_WIDTH = pickGameWidth()
+// Buttons and counters stay in the central 800 px, clear of the notch and rounded corners
+export const UI_INSET_X = (GAME_WIDTH - GAME_MIN_WIDTH) / 2
 export const GAME_BG_COLOR = '#5C94FC'
 
 // Physics
@@ -154,7 +169,12 @@ export const ANIM_DIE_FRAMERATE = 1
 
 // Menu layout
 export const MENU_TITLE_X = GAME_WIDTH / 2
-export const MENU_TITLE_Y = GAME_HEIGHT / 3
+export const MENU_TITLE_Y = 62
+export const MENU_BEST_Y = 104
+export const MENU_PRIMARY_Y = 165
+export const MENU_ROW_Y = 236
+export const MENU_ROW_HEIGHT = 44
+export const MENU_NOTE_Y = 370
 export const MENU_BUTTON_X = GAME_WIDTH / 2
 export const MENU_BUTTON_Y = GAME_HEIGHT / 2 + MENU_BUTTON_FONT_SIZE
 export const MENU_BUTTON_DEPTH = 1
@@ -177,8 +197,8 @@ export const HUD_PADDING = 16
 export const HUD_DEPTH = 50
 export const HUD_HEART_SPACING = 32
 export const HUD_ICON_SIZE = 28
-export const HUD_HEARTS_X = 300
-export const HUD_COINS_X = 480
+export const HUD_HEARTS_X = 300 + UI_INSET_X
+export const HUD_COINS_X = 480 + UI_INSET_X
 export const HUD_COINS_ICON_OFFSET = 4
 export const HUD_PAUSE_BTN_SIZE = 40
 export const HUD_PAUSE_BTN_ALPHA = 0.35
@@ -198,9 +218,11 @@ export const TIMER_DIGITS = 3
 // PH2 — GameOver layout
 export const GAMEOVER_TITLE_FONT_SIZE = 48
 export const GAMEOVER_SCORE_FONT_SIZE = 24
-export const GAMEOVER_TITLE_Y = GAME_HEIGHT / 3
-export const GAMEOVER_SCORE_Y = GAME_HEIGHT / 2
-export const GAMEOVER_BUTTON_OFFSET = 60
+export const GAMEOVER_TITLE_Y = 80
+export const GAMEOVER_SCORE_Y = 145
+export const GAMEOVER_BEST_Y = 180
+export const GAMEOVER_MENU_Y = 340
+export const GAMEOVER_BUTTON_OFFSET = 115
 export const GAMEOVER_BUTTON_Y = GAMEOVER_SCORE_Y + GAMEOVER_BUTTON_OFFSET
 
 // PH3 — Stomp detection
@@ -490,6 +512,13 @@ export const FIREBALL_MAX = 2
 export const BONUS_KILL_SCORE = 100
 export const DPAD_FIRE_COLOR = 0xff8c42
 
+// Saved in the browser
+export const SAVE_STORAGE_KEY = 'savedGame'
+export const BEST_STORAGE_KEY = 'bestScore'
+export const NEW_RECORD_TEXT = 'NEW RECORD!'
+export const FULLSCREEN_TEXT = 'FULL SCREEN'
+export const HOME_SCREEN_NOTE = 'For full screen: Share > Add to Home Screen'
+
 // Boss
 export const BOSS_NAME = 'SLIME KING'
 export const BOSS_TEXTURE = 'bossKing'
@@ -589,7 +618,7 @@ export const BACKDROP_TOWERS_NEAR = [
 // PH5 — Scene layout divisors
 export const PAUSE_OVERLAY_ALPHA              = 0.8
 export const SCENE_TITLE_Y_DIVISOR           = 3
-export const WIN_TITLE_Y_DIVISOR             = 4
+export const WIN_TITLE_Y                     = 45
 export const SCENE_LINE_OFFSET_2             = 2
 export const SCENE_LINE_OFFSET_3             = 3
 export const SCENE_LINE_OFFSET_5             = 5
@@ -631,9 +660,9 @@ export const LEADERBOARD_ENTRY_LINE_HEIGHT = 30
 export const LEADERBOARD_TOP_COUNT = 10
 export const LEADERBOARD_TITLE_Y_OFFSET = 40
 export const LEADERBOARD_LIST_START_Y = 90
-export const LEADERBOARD_RANK_X = 150
-export const LEADERBOARD_NAME_X = 220
-export const LEADERBOARD_SCORE_X = 650
+export const LEADERBOARD_RANK_X = 150 + UI_INSET_X
+export const LEADERBOARD_NAME_X = 220 + UI_INSET_X
+export const LEADERBOARD_SCORE_X = 650 + UI_INSET_X
 export const LEADERBOARD_BACK_BUTTON_Y = 370
 
 // PH6 — WinScene submit layout

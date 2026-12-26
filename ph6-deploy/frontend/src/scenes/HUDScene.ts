@@ -14,6 +14,7 @@ import {
   HUD_COINS_ICON_OFFSET,
   HUD_ICON_SIZE,
   HUD_HEARTS_X,
+  UI_INSET_X,
   HUD_COINS_X,
   HUD_PAUSE_BTN_SIZE,
   HUD_PAUSE_BTN_ALPHA,
@@ -52,7 +53,7 @@ export class HUDScene extends Phaser.Scene {
 
     // Score — top left (read from GameState)
     this.scoreText = this.add.text(
-      HUD_PADDING,
+      UI_INSET_X + HUD_PADDING,
       HUD_PADDING,
       'SCORE: ' + GameState.score.toString(),
       {
@@ -96,7 +97,7 @@ export class HUDScene extends Phaser.Scene {
     // Timer — top right, left of the pause button
     this.timerValue = LEVEL_TIMER_START
     this.timerText = this.add.text(
-      GAME_WIDTH - HUD_PADDING - HUD_PAUSE_BTN_SIZE - HUD_PADDING,
+      GAME_WIDTH - UI_INSET_X - HUD_PADDING - HUD_PAUSE_BTN_SIZE - HUD_PADDING,
       HUD_PADDING,
       this.formatTimer(this.timerValue),
       {
@@ -136,7 +137,7 @@ export class HUDScene extends Phaser.Scene {
 
   // Pause button — the only way to pause on touch devices
   private createPauseButton(): void {
-    const x = GAME_WIDTH - HUD_PADDING - HUD_PAUSE_BTN_SIZE * CENTER_ORIGIN
+    const x = GAME_WIDTH - UI_INSET_X - HUD_PADDING - HUD_PAUSE_BTN_SIZE * CENTER_ORIGIN
     const y = HUD_PADDING + HUD_FONT_SIZE * CENTER_ORIGIN
 
     this.add.rectangle(x, y, HUD_PAUSE_BTN_SIZE, HUD_PAUSE_BTN_SIZE, 0, HUD_PAUSE_BTN_ALPHA)

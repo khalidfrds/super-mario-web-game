@@ -1,8 +1,9 @@
 // src/scenes/GameOverScene.ts
-// Game Over screen: GAME OVER text + final score + RESTART button
+// Game Over screen: score, personal best, continue from the reached level
 
 import Phaser from 'phaser'
-import { resetGameState } from '../data/GameState'
+import { loadGame, getBestScore } from '../data/storage'
+import { addPrimaryButton, addTextButton } from '../objects/buttons'
 import {
   UI_BG_COLOR,
   UI_TEXT_COLOR,
@@ -13,14 +14,12 @@ import {
   GAMEOVER_SCORE_FONT_SIZE,
   GAMEOVER_TITLE_Y,
   GAMEOVER_SCORE_Y,
+  GAMEOVER_BEST_Y,
   GAMEOVER_BUTTON_Y,
-  MENU_BUTTON_FONT_SIZE,
-  MENU_BUTTON_PADDING_X,
-  MENU_BUTTON_PADDING_Y,
-  MENU_BUTTON_RADIUS,
-  MENU_BUTTON_DEPTH,
+  GAMEOVER_MENU_Y,
   CENTER_ORIGIN,
-  FULL_ALPHA
+  BACK_TO_MENU_TEXT,
+  NEW_RECORD_TEXT
 } from '../data/gameConfig'
 
 export class GameOverScene extends Phaser.Scene {
@@ -28,95 +27,34 @@ export class GameOverScene extends Phaser.Scene {
     super({ key: 'GameOverScene' })
   }
 
-  create(data: { score: number }): void {
+  create(data: { score: number; isRecord: boolean }): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
-
     this.cameras.main.setBackgroundColor(UI_BG_COLOR)
+    const x = GAME_WIDTH * CENTER_ORIGIN
 
-    const finalScore = data.score || 0
+    this.add.text(x, GAMEOVER_TITLE_Y, 'GAME OVER', {
+      fontSize: GAMEOVER_TITLE_FONT_SIZE + 'px', color: DANGER_COLOR, fontStyle: 'bold'
+    }).setOrigin(CENTER_ORIGIN)
+    this.add.text(x, GAMEOVER_SCORE_Y, 'SCORE: ' + data.score, {
+      fontSize: GAMEOVER_SCORE_FONT_SIZE + 'px', color: UI_TEXT_COLOR
+    }).setOrigin(CENTER_ORIGIN)
+    this.add.text(x, GAMEOVER_BEST_Y, data.isRecord ? NEW_RECORD_TEXT : 'BEST: ' + getBestScore(), {
+      fontSize: GAMEOVER_SCORE_FONT_SIZE + 'px', color: UI_ACCENT_COLOR
+    }).setOrigin(CENTER_ORIGIN)
 
-    // GAME OVER title
-    this.add.text(
-      GAME_WIDTH * CENTER_ORIGIN,
-      GAMEOVER_TITLE_Y,
-      'GAME OVER',
-      {
-        fontSize: GAMEOVER_TITLE_FONT_SIZE + 'px',
-        color: DANGER_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    // Final score
-    this.add.text(
-      GAME_WIDTH * CENTER_ORIGIN,
-      GAMEOVER_SCORE_Y,
-      'SCORE: ' + finalScore.toString(),
-      {
-        fontSize: GAMEOVER_SCORE_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    // RESTART button
-    const buttonText = this.add.text(
-      GAME_WIDTH * CENTER_ORIGIN,
-      GAMEOVER_BUTTON_Y,
-      'RESTART',
-      {
-        fontSize: MENU_BUTTON_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    const buttonBg = this.add.graphics()
-    buttonBg.fillStyle(
-      Phaser.Display.Color.HexStringToColor(UI_ACCENT_COLOR).color,
-      FULL_ALPHA
-    )
-    buttonBg.fillRoundedRect(
-      buttonText.x - buttonText.width * CENTER_ORIGIN - MENU_BUTTON_PADDING_X,
-      buttonText.y - buttonText.height * CENTER_ORIGIN - MENU_BUTTON_PADDING_Y,
-      buttonText.width + MENU_BUTTON_PADDING_X + MENU_BUTTON_PADDING_X,
-      buttonText.height + MENU_BUTTON_PADDING_Y + MENU_BUTTON_PADDING_Y,
-      MENU_BUTTON_RADIUS
-    )
-
-    buttonText.setColor(UI_BG_COLOR)
-    buttonText.setDepth(MENU_BUTTON_DEPTH)
-
-    const hitArea = this.add.zone(
-      buttonText.x,
-      buttonText.y,
-      buttonText.width + MENU_BUTTON_PADDING_X + MENU_BUTTON_PADDING_X,
-      buttonText.height + MENU_BUTTON_PADDING_Y + MENU_BUTTON_PADDING_Y
-    ).setInteractive({ useHandCursor: true })
-
-    hitArea.on('pointerdown', () => {
-      this.restartGame()
-    })
-
-    // Keyboard shortcut
-    const spaceKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
-    const enterKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER)
-
-    if (spaceKey) {
-      spaceKey.on('down', () => {
-        this.restartGame()
-      })
+    const save = loadGame()
+    const primary = (): void => {
+      this.scene.start('GameScene', save ? { continue: true } : { restart: true })
     }
+    addPrimaryButton(
+      this, x, GAMEOVER_BUTTON_Y,
+      save ? 'CONTINUE - LEVEL ' + (save.levelIndex + 1) : 'RESTART', primary
+    )
+    addTextButton(this, x, GAMEOVER_MENU_Y, BACK_TO_MENU_TEXT, () => { this.scene.start('MainMenuScene') })
 
-    if (enterKey) {
-      enterKey.on('down', () => {
-        this.restartGame()
-      })
-    }
-  }
-
-  private restartGame(): void {
-    resetGameState()
-    this.scene.start('GameScene', { restart: true })
+    // Keyboard shortcut — SPACE or ENTER presses the main button
+    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE).on('down', primary)
+    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER).on('down', primary)
   }
 
   shutdown(): void {

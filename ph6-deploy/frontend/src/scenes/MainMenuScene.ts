@@ -1,25 +1,32 @@
 // src/scenes/MainMenuScene.ts
-// Main menu with START + LEADERBOARD buttons — PH6 update
+// Main menu: continue or start, leaderboard, full screen
 
 import Phaser from 'phaser'
+import { loadGame, getBestScore } from '../data/storage'
+import { addPrimaryButton, addTextButton } from '../objects/buttons'
+import {
+  canGoFullscreen,
+  enterFullscreenOnRelease,
+  isInstalledApp,
+  toggleFullscreenOnRelease
+} from '../fullscreen'
 import {
   UI_BG_COLOR,
   UI_TEXT_COLOR,
   UI_ACCENT_COLOR,
   MENU_TITLE_FONT_SIZE,
-  MENU_BUTTON_FONT_SIZE,
-  MENU_BUTTON_PADDING_X,
-  MENU_BUTTON_PADDING_Y,
-  MENU_BUTTON_RADIUS,
   MENU_TITLE_X,
   MENU_TITLE_Y,
-  MENU_BUTTON_X,
-  MENU_BUTTON_Y,
-  MENU_BUTTON_DEPTH,
-  FULL_ALPHA,
+  MENU_BEST_Y,
+  MENU_PRIMARY_Y,
+  MENU_ROW_Y,
+  MENU_ROW_HEIGHT,
+  MENU_NOTE_Y,
   CENTER_ORIGIN,
-  MENU_LEADERBOARD_BUTTON_OFFSET,
-  LEADERBOARD_BUTTON_TEXT
+  HUD_FONT_SIZE,
+  LEADERBOARD_BUTTON_TEXT,
+  FULLSCREEN_TEXT,
+  HOME_SCREEN_NOTE
 } from '../data/gameConfig'
 
 export class MainMenuScene extends Phaser.Scene {
@@ -29,100 +36,56 @@ export class MainMenuScene extends Phaser.Scene {
 
   create(): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
-
-    // Background
     this.cameras.main.setBackgroundColor(UI_BG_COLOR)
 
-    // Title
-    this.add.text(
-      MENU_TITLE_X,
-      MENU_TITLE_Y,
-      'SUPER MARIO',
-      {
-        fontSize: MENU_TITLE_FONT_SIZE + 'px',
-        color: UI_ACCENT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN)
+    this.add.text(MENU_TITLE_X, MENU_TITLE_Y, 'SUPER MARIO', {
+      fontSize: MENU_TITLE_FONT_SIZE + 'px', color: UI_ACCENT_COLOR, fontStyle: 'bold'
+    }).setOrigin(CENTER_ORIGIN)
 
-    // START button text
-    const buttonText = this.add.text(
-      MENU_BUTTON_X,
-      MENU_BUTTON_Y,
-      'START',
-      {
-        fontSize: MENU_BUTTON_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    // Button background
-    const buttonBg = this.add.graphics()
-    buttonBg.fillStyle(
-      Phaser.Display.Color.HexStringToColor(UI_ACCENT_COLOR).color,
-      FULL_ALPHA
-    )
-    buttonBg.fillRoundedRect(
-      buttonText.x - buttonText.width * CENTER_ORIGIN - MENU_BUTTON_PADDING_X,
-      buttonText.y - buttonText.height * CENTER_ORIGIN - MENU_BUTTON_PADDING_Y,
-      buttonText.width + MENU_BUTTON_PADDING_X + MENU_BUTTON_PADDING_X,
-      buttonText.height + MENU_BUTTON_PADDING_Y + MENU_BUTTON_PADDING_Y,
-      MENU_BUTTON_RADIUS
-    )
-
-    // Set text color to dark for contrast on gold button
-    buttonText.setColor(UI_BG_COLOR)
-    buttonText.setDepth(MENU_BUTTON_DEPTH)
-
-    // Interactive zone for the button
-    const hitArea = this.add.zone(
-      buttonText.x,
-      buttonText.y,
-      buttonText.width + MENU_BUTTON_PADDING_X + MENU_BUTTON_PADDING_X,
-      buttonText.height + MENU_BUTTON_PADDING_Y + MENU_BUTTON_PADDING_Y
-    ).setInteractive({ useHandCursor: true })
-
-    hitArea.on('pointerdown', () => {
-      this.scene.start('GameScene', { restart: true })
-    })
-
-    // PH6: Leaderboard button — game contract 2.3
-    const lbY = MENU_BUTTON_Y + MENU_LEADERBOARD_BUTTON_OFFSET
-
-    const lbText = this.add.text(
-      MENU_BUTTON_X,
-      lbY,
-      LEADERBOARD_BUTTON_TEXT,
-      {
-        fontSize: MENU_BUTTON_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN).setInteractive({ useHandCursor: true })
-
-    lbText.on('pointerover', () => { lbText.setColor(UI_ACCENT_COLOR) })
-    lbText.on('pointerout', () => { lbText.setColor(UI_TEXT_COLOR) })
-
-    lbText.on('pointerdown', () => {
-      this.scene.start('LeaderboardScene')
-    })
-
-    // Keyboard shortcut — press SPACE or ENTER to start
-    const spaceKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
-    const enterKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER)
-
-    if (spaceKey) {
-      spaceKey.on('down', () => {
-        this.scene.start('GameScene', { restart: true })
-      })
+    const best = getBestScore()
+    if (best > 0) {
+      this.addNote(MENU_BEST_Y, 'BEST: ' + best)
     }
 
-    if (enterKey) {
-      enterKey.on('down', () => {
-        this.scene.start('GameScene', { restart: true })
-      })
+    const save = loadGame()
+    const primary = (): void => { this.play(save ? { continue: true } : { restart: true }) }
+    addPrimaryButton(
+      this, MENU_TITLE_X, MENU_PRIMARY_Y,
+      save ? 'CONTINUE - LEVEL ' + (save.levelIndex + 1) : 'START', primary
+    )
+
+    const rows: [string, () => void][] = []
+    if (save) {
+      rows.push(['NEW GAME', () => { this.play({ restart: true }) }])
     }
+    rows.push([LEADERBOARD_BUTTON_TEXT, () => { this.scene.start('LeaderboardScene') }])
+    if (canGoFullscreen() && !isInstalledApp()) {
+      rows.push([FULLSCREEN_TEXT, toggleFullscreenOnRelease])
+    }
+    rows.forEach(([label, action], i) => {
+      addTextButton(this, MENU_TITLE_X, MENU_ROW_Y + i * MENU_ROW_HEIGHT, label, action)
+    })
+
+    if (this.registry.get('isMobile') && !canGoFullscreen() && !isInstalledApp()) {
+      this.addNote(MENU_NOTE_Y, HOME_SCREEN_NOTE)
+    }
+
+    // Keyboard shortcut — SPACE or ENTER presses the main button
+    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE).on('down', primary)
+    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER).on('down', primary)
+  }
+
+  private play(data: { restart?: boolean; continue?: boolean }): void {
+    if (this.registry.get('isMobile')) {
+      enterFullscreenOnRelease()
+    }
+    this.scene.start('GameScene', data)
+  }
+
+  private addNote(y: number, text: string): void {
+    this.add.text(MENU_TITLE_X, y, text, {
+      fontSize: HUD_FONT_SIZE + 'px', color: UI_TEXT_COLOR, align: 'center'
+    }).setOrigin(CENTER_ORIGIN)
   }
 
   shutdown(): void {

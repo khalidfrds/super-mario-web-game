@@ -3,6 +3,7 @@
 // Tech contract section 4.1–4.5, 6.3
 
 import Phaser from 'phaser'
+import { getBestScore } from '../data/storage'
 import { resetGameState } from '../data/GameState'
 import {
   GAME_WIDTH,
@@ -17,7 +18,7 @@ import {
   SCENE_BUTTON_FONT_SIZE,
   SCENE_INFO_LINE_HEIGHT,
   CENTER_ORIGIN,
-  WIN_TITLE_Y_DIVISOR,
+  WIN_TITLE_Y,
   SCENE_LINE_OFFSET_2,
   SCENE_LINE_OFFSET_3,
   WIN_INPUT_WIDTH,
@@ -34,18 +35,21 @@ import {
   SUBMIT_BUTTON_TEXT,
   SUBMITTING_TEXT,
   LEADERBOARD_BUTTON_TEXT,
-  PLAY_AGAIN_TEXT
+  PLAY_AGAIN_TEXT,
+  NEW_RECORD_TEXT
 } from '../data/gameConfig'
 
 interface WinData {
   score: number
   lives: number
+  isRecord: boolean
 }
 
 export class WinScene extends Phaser.Scene {
   // Tech contract 4.2: isSubmitting guard
   private isSubmitting: boolean = false
   private inputElement: HTMLInputElement | null = null
+  private onResize: (() => void) | null = null
 
   constructor() {
     super({ key: 'WinScene' })
@@ -58,7 +62,10 @@ export class WinScene extends Phaser.Scene {
     this.isSubmitting = false
 
     const centerX = GAME_WIDTH * CENTER_ORIGIN
-    const titleY = GAME_HEIGHT / WIN_TITLE_Y_DIVISOR
+    const titleY = WIN_TITLE_Y
+
+    // Let the name field receive letters that the game uses as controls
+    this.input.keyboard?.disableGlobalCapture()
 
     // Tech contract 4.1 step 2: render victory message
     this.add.text(
@@ -71,6 +78,10 @@ export class WinScene extends Phaser.Scene {
         fontStyle: 'bold'
       }
     ).setOrigin(CENTER_ORIGIN)
+
+    this.add.text(centerX, titleY + SCENE_INFO_LINE_HEIGHT, data.isRecord ? NEW_RECORD_TEXT : 'Best: ' + getBestScore(), {
+      fontSize: SCENE_INFO_FONT_SIZE + 'px', color: UI_TEXT_COLOR
+    }).setOrigin(CENTER_ORIGIN)
 
     // Tech contract 4.1 step 3: render final score
     this.add.text(
@@ -125,18 +136,11 @@ export class WinScene extends Phaser.Scene {
       'color:' + UI_TEXT_COLOR + ';' +
       'outline:none;'
 
-    // Position the input relative to the canvas
-    const canvas = this.game.canvas
-    const rect = canvas.getBoundingClientRect()
-    const scaleX = rect.width / GAME_WIDTH
-    const scaleY = rect.height / GAME_HEIGHT
-    this.inputElement.style.left = (rect.left + centerX * scaleX - WIN_INPUT_WIDTH * scaleX * CENTER_ORIGIN) + 'px'
-    this.inputElement.style.top = (rect.top + inputY * scaleY - WIN_INPUT_HEIGHT * scaleY * CENTER_ORIGIN) + 'px'
-    this.inputElement.style.transform = 'scale(' + scaleX + ',' + scaleY + ')'
-    this.inputElement.style.transformOrigin = 'top left'
-
     document.body.appendChild(this.inputElement)
-
+    this.placeInput(centerX, inputY)
+    // Full screen, rotation and the on-screen keyboard move the canvas
+    this.onResize = () => { this.placeInput(centerX, inputY) }
+    this.scale.on('resize', this.onResize)
     // Tech contract 4.1 step 6: render Submit action
     const submitBtnY = titleY + SCENE_INFO_LINE_HEIGHT * WIN_SUBMIT_BUTTON_Y_OFFSET
 
@@ -178,7 +182,7 @@ export class WinScene extends Phaser.Scene {
 
     const playAgainText = this.add.text(
       centerX,
-      playAgainY + SCENE_INFO_LINE_HEIGHT,
+      playAgainY,
       PLAY_AGAIN_TEXT,
       {
         fontSize: WIN_INPUT_FONT_SIZE + 'px',
@@ -198,6 +202,20 @@ export class WinScene extends Phaser.Scene {
       this.scene.stop('GameScene')
       this.scene.start('GameScene', { restart: true })
     })
+  }
+
+  // Position the input relative to the canvas
+  private placeInput(centerX: number, inputY: number): void {
+    const input = this.inputElement
+    if (!input) { return }
+    const canvas = this.game.canvas
+    const rect = canvas.getBoundingClientRect()
+    const scaleX = rect.width / GAME_WIDTH
+    const scaleY = rect.height / GAME_HEIGHT
+    input.style.left = (rect.left + centerX * scaleX - WIN_INPUT_WIDTH * scaleX * CENTER_ORIGIN) + 'px'
+    input.style.top = (rect.top + inputY * scaleY - WIN_INPUT_HEIGHT * scaleY * CENTER_ORIGIN) + 'px'
+    input.style.transform = 'scale(' + scaleX + ',' + scaleY + ')'
+    input.style.transformOrigin = 'top left'
   }
 
   // Tech contract 4.2–4.4: Submit flow
@@ -292,6 +310,8 @@ export class WinScene extends Phaser.Scene {
 
   shutdown(): void {
     this.cleanupInput()
+    if (this.onResize) { this.scale.off('resize', this.onResize) }
+    this.input.keyboard?.enableGlobalCapture()
     this.input.keyboard?.removeAllKeys()
     this.input.removeAllListeners()
     this.time.removeAllEvents()

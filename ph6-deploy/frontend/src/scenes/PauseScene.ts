@@ -3,6 +3,8 @@
 // Resume: stop PauseScene + resume GameScene (tech contract 4.4/4.14)
 
 import Phaser from 'phaser'
+import { canGoFullscreen, isInstalledApp, toggleFullscreenOnRelease } from '../fullscreen'
+import { addTextButton } from '../objects/buttons'
 import { SoundManager } from '../audio/SoundManager'
 import {
   GAME_WIDTH,
@@ -18,6 +20,7 @@ import {
   SOUND_MANAGER_KEY,
   SCENE_INFO_FONT_SIZE,
   SCENE_INFO_LINE_HEIGHT,
+  FULLSCREEN_TEXT,
   MUSIC_ON_TEXT,
   MUSIC_OFF_TEXT
 } from '../data/gameConfig'
@@ -79,6 +82,12 @@ export class PauseScene extends Phaser.Scene {
     })
 
     this.createMusicToggle(resumeText.y + SCENE_INFO_LINE_HEIGHT * 1.5)
+
+    if (canGoFullscreen() && !isInstalledApp()) {
+      addTextButton(
+        this, resumeText.x, resumeText.y + SCENE_INFO_LINE_HEIGHT * 3, FULLSCREEN_TEXT, toggleFullscreenOnRelease
+      )
+    }
 
     // ESC key also resumes
     if (this.input.keyboard) {

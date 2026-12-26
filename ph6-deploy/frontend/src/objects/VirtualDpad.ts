@@ -5,6 +5,7 @@ import Phaser from 'phaser'
 import {
   VIRTUAL_BTN_SIZE,
   VIRTUAL_BTN_MARGIN,
+  UI_INSET_X,
   VIRTUAL_BTN_MARGIN_BOTTOM,
   VIRTUAL_BTN_ALPHA,
   VIRTUAL_BTN_DEPTH,
@@ -54,7 +55,7 @@ export class VirtualDpad {
     const bottom = scene.scale.height - VIRTUAL_BTN_MARGIN_BOTTOM
 
     // LEFT button
-    const leftX = VIRTUAL_BTN_MARGIN + VIRTUAL_BTN_HALF
+    const leftX = UI_INSET_X + VIRTUAL_BTN_MARGIN + VIRTUAL_BTN_HALF
     const leftY = bottom - VIRTUAL_BTN_HALF
     this.leftBtn = scene.add
       .rectangle(leftX, leftY, VIRTUAL_BTN_SIZE, VIRTUAL_BTN_SIZE, DPAD_ARROW_COLOR, VIRTUAL_BTN_ALPHA)
@@ -73,7 +74,7 @@ export class VirtualDpad {
     )
 
     // RIGHT button
-    const rightX = VIRTUAL_BTN_MARGIN + VIRTUAL_BTN_SIZE + VIRTUAL_BTN_GAP + VIRTUAL_BTN_HALF
+    const rightX = UI_INSET_X + VIRTUAL_BTN_MARGIN + VIRTUAL_BTN_SIZE + VIRTUAL_BTN_GAP + VIRTUAL_BTN_HALF
     const rightY = bottom - VIRTUAL_BTN_HALF
     this.rightBtn = scene.add
       .rectangle(rightX, rightY, VIRTUAL_BTN_SIZE, VIRTUAL_BTN_SIZE, DPAD_ARROW_COLOR, VIRTUAL_BTN_ALPHA)
@@ -92,7 +93,7 @@ export class VirtualDpad {
     )
 
     // JUMP button
-    const jumpX = scene.scale.width - VIRTUAL_BTN_MARGIN - VIRTUAL_BTN_HALF
+    const jumpX = scene.scale.width - UI_INSET_X - VIRTUAL_BTN_MARGIN - VIRTUAL_BTN_HALF
     const jumpY = bottom - VIRTUAL_BTN_HALF
     this.jumpBtn = scene.add
       .rectangle(jumpX, jumpY, VIRTUAL_BTN_SIZE, VIRTUAL_BTN_SIZE, DPAD_JUMP_COLOR, VIRTUAL_BTN_ALPHA)

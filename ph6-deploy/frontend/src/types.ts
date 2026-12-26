@@ -23,6 +23,14 @@ export type PowerUpKind = 'mushroom' | 'flower' | 'star'
 export type BlockContent = 'coin' | PowerUpKind
 export type PlayerPower = 'small' | 'big' | 'fire'
 
+export interface SavedGame {
+  levelIndex: number
+  score: number
+  coins: number
+  lives: number
+  power: PlayerPower
+}
+
 export interface QuestionBlockData {
   x: number
   y: number
