@@ -182,7 +182,8 @@ When Mario loses a life to an enemy, the respawn rules are:
 ### 6.1 What resets
 - Mario returns to the level start position
 - All enemies return to their starting positions and starting states
-- All coins return to their starting positions and collectible state
+- Uncollected coins stay in place; collected coins and used coin blocks do not return
+- Each enemy gives points only once per level, even though enemies return
 - The level combat layout is restored to its starting condition
 
 ### 6.2 What is preserved

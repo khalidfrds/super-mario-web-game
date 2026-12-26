@@ -97,6 +97,8 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     // Create animations for Mario
     this.anims.create({
       key: 'mario_idle',

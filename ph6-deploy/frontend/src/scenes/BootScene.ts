@@ -9,6 +9,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     // Detect if the device is mobile or desktop
     const isMobile = !this.sys.game.device.os.desktop
     this.registry.set('isMobile', isMobile)

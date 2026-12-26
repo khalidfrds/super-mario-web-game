@@ -24,6 +24,8 @@ export class PauseScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     // Semi-transparent background overlay
     const overlay = this.add.rectangle(
       GAME_WIDTH * CENTER_ORIGIN,
@@ -84,6 +86,7 @@ export class PauseScene extends Phaser.Scene {
   private doResume(): void {
     this.scene.stop('PauseScene')
     this.scene.resume('GameScene')
+    this.scene.resume('HUDScene')
 
     // PH6: Resume music after unpause — tech contract 4.14
     const soundManager = this.registry.get(SOUND_MANAGER_KEY) as SoundManager | null

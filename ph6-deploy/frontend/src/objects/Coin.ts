@@ -20,9 +20,4 @@ export class Coin extends Phaser.Physics.Arcade.Sprite {
   collect(): void {
     this.disableBody(true, true)
   }
-
-  resetCoin(): void {
-    this.enableBody(true, this.x, this.y, true, true)
-    this.play('coin_spin')
-  }
 }

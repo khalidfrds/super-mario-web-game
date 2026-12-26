@@ -44,6 +44,8 @@ export const KOOPA_W = 28
 export const KOOPA_H = 40
 export const KOOPA_SHELL_W = 28
 export const KOOPA_SHELL_H = 24
+// After a stomp or kick the shell ignores the player for this long
+export const KOOPA_SHELL_GRACE_MS = 300
 
 // Collectibles and scoring
 export const COIN_SCORE = 10
@@ -70,6 +72,8 @@ export const LIVES_START = 3
 // Virtual D-pad
 export const VIRTUAL_BTN_SIZE = 72
 export const VIRTUAL_BTN_MARGIN = 20
+// Buttons sit on the ground strip so they do not cover the player
+export const VIRTUAL_BTN_MARGIN_BOTTOM = 0
 
 // UI colors
 export const UI_BG_COLOR = '#1A1A2E'
@@ -155,8 +159,16 @@ export const RIGHT_ORIGIN = 1
 export const HUD_FONT_SIZE = 16
 export const HUD_PADDING = 16
 export const HUD_DEPTH = 50
-export const HUD_HEART_SPACING = 30
-export const HUD_COINS_ICON_OFFSET = 8
+export const HUD_HEART_SPACING = 32
+export const HUD_ICON_SIZE = 28
+export const HUD_HEARTS_X = 330
+export const HUD_COINS_X = 450
+export const HUD_COINS_ICON_OFFSET = 4
+export const HUD_PAUSE_BTN_SIZE = 40
+export const HUD_PAUSE_BTN_ALPHA = 0.35
+export const HUD_PAUSE_BAR_W = 5
+export const HUD_PAUSE_BAR_H = 18
+export const HUD_PAUSE_BAR_OFFSET = 5
 
 // PH2 — Coin animation
 export const ANIM_COIN_FRAMERATE = 8

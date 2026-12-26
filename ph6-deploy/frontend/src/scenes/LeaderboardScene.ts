@@ -38,6 +38,8 @@ export class LeaderboardScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     this.cameras.main.setBackgroundColor(UI_BG_COLOR)
 
     const centerX = GAME_WIDTH * CENTER_ORIGIN

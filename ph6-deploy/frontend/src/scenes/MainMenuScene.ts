@@ -28,6 +28,8 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     // Background
     this.cameras.main.setBackgroundColor(UI_BG_COLOR)
 

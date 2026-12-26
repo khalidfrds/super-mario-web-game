@@ -5,6 +5,7 @@ import Phaser from 'phaser'
 import {
   VIRTUAL_BTN_SIZE,
   VIRTUAL_BTN_MARGIN,
+  VIRTUAL_BTN_MARGIN_BOTTOM,
   VIRTUAL_BTN_ALPHA,
   VIRTUAL_BTN_DEPTH,
   VIRTUAL_BTN_GAP,
@@ -34,13 +35,14 @@ export class VirtualDpad {
 
   private scene: Phaser.Scene
 
-  constructor(scene: Phaser.Scene) {
+  // Hidden on desktop until the first real touch (covers touch laptops and iPads)
+  constructor(scene: Phaser.Scene, visible: boolean) {
     this.scene = scene
 
     // Enable up to 4 simultaneous touch points
     scene.input.addPointer(3)
 
-    const bottom = scene.scale.height - VIRTUAL_BTN_MARGIN
+    const bottom = scene.scale.height - VIRTUAL_BTN_MARGIN_BOTTOM
 
     // LEFT button
     const leftX = VIRTUAL_BTN_MARGIN + VIRTUAL_BTN_HALF
@@ -99,16 +101,35 @@ export class VirtualDpad {
       VIRTUAL_BTN_SIZE, VIRTUAL_BTN_SIZE
     )
 
+    this.setVisible(visible)
+
     // Listen at scene level — handles all touches simultaneously
     scene.input.on('pointerdown', this.updateState, this)
     scene.input.on('pointermove', this.updateState, this)
     scene.input.on('pointerup', this.updateState, this)
   }
 
-  private updateState(): void {
+  private setVisible(visible: boolean): void {
+    const parts = [
+      this.leftBtn, this.rightBtn, this.jumpBtn,
+      this.leftLabel, this.rightLabel, this.jumpLabel
+    ]
+    parts.forEach((part) => { part.setVisible(visible) })
+  }
+
+  // Release all buttons — pointerup is not delivered while the scene is paused
+  release(): void {
     this.leftPressed = false
     this.rightPressed = false
     this.jumpPressed = false
+  }
+
+  private updateState(pointer: Phaser.Input.Pointer): void {
+    if (pointer.wasTouch && !this.leftBtn.visible) {
+      this.setVisible(true)
+    }
+
+    this.release()
 
     const manager = this.scene.input
     const pointers = [

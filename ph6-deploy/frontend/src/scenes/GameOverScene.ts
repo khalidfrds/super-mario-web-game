@@ -29,6 +29,8 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create(data: { score: number }): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     this.cameras.main.setBackgroundColor(UI_BG_COLOR)
 
     const finalScore = data.score || 0
