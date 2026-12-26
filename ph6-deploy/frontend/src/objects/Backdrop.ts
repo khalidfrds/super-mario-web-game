@@ -18,7 +18,13 @@ import {
   BACKDROP_SPIKES_NEAR,
   BACKDROP_TOWERS_FAR,
   BACKDROP_TOWERS_NEAR,
-  BACKDROP_BATTLEMENT
+  BACKDROP_BATTLEMENT,
+  BACKDROP_SUN,
+  BACKDROP_PYRAMIDS,
+  BACKDROP_DUNES,
+  BACKDROP_PEAKS_FAR,
+  BACKDROP_PEAKS_NEAR,
+  BACKDROP_SNOWCAP_SHARE
 } from '../data/gameConfig'
 
 type Layer = 'far' | 'near'
@@ -80,6 +86,30 @@ export class Backdrop {
         g.fillTriangle(s.x - s.w, 0, s.x + s.w, 0, s.x, s.h)
         g.fillTriangle(s.x - s.w, GAME_HEIGHT, s.x + s.w, GAME_HEIGHT, s.x, GAME_HEIGHT - s.h)
       })
+    } else if (theme === 'desert') {
+      if (isFar) {
+        g.fillStyle(BACKDROP_COLORS.sun).fillCircle(BACKDROP_SUN.x, BACKDROP_SUN.y, BACKDROP_SUN.r)
+        g.fillStyle(BACKDROP_COLORS.desert.far)
+        BACKDROP_PYRAMIDS.forEach((p) => {
+          g.fillTriangle(p.x - p.w, GAME_HEIGHT, p.x + p.w, GAME_HEIGHT, p.x, GAME_HEIGHT - p.h)
+        })
+      } else {
+        BACKDROP_DUNES.forEach((d) => { g.fillCircle(d.x, GAME_HEIGHT + d.r - d.top, d.r) })
+      }
+    } else if (theme === 'snow') {
+      const peaks = isFar ? BACKDROP_PEAKS_FAR : BACKDROP_PEAKS_NEAR
+      peaks.forEach((p) => {
+        g.fillTriangle(p.x - p.w, GAME_HEIGHT, p.x + p.w, GAME_HEIGHT, p.x, GAME_HEIGHT - p.h)
+      })
+      if (isFar) {
+        g.fillStyle(BACKDROP_COLORS.snowcap)
+        peaks.forEach((p) => {
+          const top = GAME_HEIGHT - p.h
+          const w = p.w * BACKDROP_SNOWCAP_SHARE
+          const bottom = top + p.h * BACKDROP_SNOWCAP_SHARE
+          g.fillTriangle(p.x - w, bottom, p.x + w, bottom, p.x, top)
+        })
+      }
     } else {
       const towers = isFar ? BACKDROP_TOWERS_FAR : BACKDROP_TOWERS_NEAR
       towers.forEach((t) => {

@@ -24,6 +24,7 @@ export type BlockContent = 'coin' | PowerUpKind
 export type PlayerPower = 'small' | 'big' | 'fire'
 
 export interface SavedGame {
+  version?: number
   levelIndex: number
   score: number
   coins: number
@@ -60,9 +61,9 @@ export interface BossData {
 
 export type BossState = 'idle' | 'walk' | 'windup' | 'leap' | 'spit' | 'hurt' | 'dead'
 
-export type MusicTrack = 'music_grass' | 'music_cave' | 'music_castle' | 'music_boss'
+export type MusicTrack = 'music_grass' | 'music_cave' | 'music_desert' | 'music_snow' | 'music_castle' | 'music_boss'
 
-export type BackdropTheme = 'hills' | 'cave' | 'castle'
+export type BackdropTheme = 'hills' | 'cave' | 'desert' | 'snow' | 'castle'
 
 export interface LevelConfig {
   id: number
@@ -76,6 +77,7 @@ export interface LevelConfig {
   enemies: EnemyData[]
   coins: CoinData[]
   questionBlocks: QuestionBlockData[]
+  slippery?: boolean
   boss: BossData | null
   checkpointX: number
   flagX: number

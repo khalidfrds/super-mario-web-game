@@ -11,6 +11,9 @@ import {
   PLAYER_TURN_DECEL,
   PLAYER_AIR_CONTROL,
   PLAYER_MAX_ACCEL_STEP_MS,
+  ICE_ACCEL_FACTOR,
+  ICE_DECEL_FACTOR,
+  ICE_TURN_FACTOR,
   TOUCH_RUN_DELAY_MS,
   PLAYER_JUMP_VELOCITY,
   PLAYER_MIN_JUMP_VELOCITY,
@@ -75,6 +78,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private dpadJumpPrevPressed: boolean = false
   private touchHoldTimer: number = 0
   private touchHoldDirection: number = 0
+
+  // Icy level: slower to speed up, stop and turn on the ground
+  private onIce: boolean = false
 
   // Dying flag to prevent multiple death triggers
   private isDying: boolean = false
@@ -154,6 +160,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.dpadJumpJustPressed = jump && !this.dpadJumpPrevPressed
     this.dpadJumpPressed = jump
     this.dpadJumpPrevPressed = jump
+  }
+
+  setOnIce(onIce: boolean): void {
+    this.onIce = onIce
   }
 
   getState(): PlayerState {
@@ -308,13 +318,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const target = direction * (canRun ? PLAYER_RUN_SPEED : PLAYER_MOVE_SPEED)
 
     let rate = PLAYER_ACCEL
+    let iceFactor = ICE_ACCEL_FACTOR
     if (direction === 0) {
       rate = PLAYER_DECEL
+      iceFactor = ICE_DECEL_FACTOR
     } else if (vx * direction < 0) {
       rate = PLAYER_TURN_DECEL
+      iceFactor = ICE_TURN_FACTOR
     }
     if (!onGround) {
       rate *= PLAYER_AIR_CONTROL
+    } else if (this.onIce) {
+      rate *= iceFactor
     }
 
     const step = rate * Math.min(delta, PLAYER_MAX_ACCEL_STEP_MS) / 1000

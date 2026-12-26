@@ -64,6 +64,11 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('stoneCenter', 'assets/sprites/stoneCenter.png')
 
     // Castle tiles (for future phases)
+    ;['sand', 'snow'].forEach((prefix) => {
+      ['Left', 'Mid', 'Right', 'Center'].forEach((part) => {
+        this.load.image(prefix + part, 'assets/sprites/' + prefix + part + '.png')
+      })
+    })
     this.load.image('castleMid', 'assets/sprites/castleMid.png')
     this.load.image('castleLeft', 'assets/sprites/castleLeft.png')
     this.load.image('castleRight', 'assets/sprites/castleRight.png')
