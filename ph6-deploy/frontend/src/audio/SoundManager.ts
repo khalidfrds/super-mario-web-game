@@ -8,18 +8,48 @@ import {
   AUDIO_KEY_JUMP,
   AUDIO_KEY_STOMP,
   AUDIO_KEY_DIE,
-  AUDIO_KEY_MUSIC,
-  MUSIC_VOLUME
+  MUSIC_VOLUME,
+  MUSIC_STORAGE_KEY
 } from '../data/gameConfig'
+import { MusicTrack } from '../types'
 
 export class SoundManager {
   private scene: Phaser.Scene
   private musicInstance: Phaser.Sound.BaseSound | null = null
   private isMusicPlaying: boolean = false
   private isMusicPaused: boolean = false
+  private currentTrack: MusicTrack | null = null
+  private musicEnabled: boolean = true
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene
+    try {
+      this.musicEnabled = localStorage.getItem(MUSIC_STORAGE_KEY) !== 'false'
+    } catch {
+      // Storage may be blocked — music stays on
+    }
+  }
+
+  isMusicEnabled(): boolean {
+    return this.musicEnabled
+  }
+
+  // Mutes music only; sound effects keep playing. The choice is remembered.
+  toggleMusic(): boolean {
+    this.musicEnabled = !this.musicEnabled
+    if (this.musicInstance) {
+      (this.musicInstance as Phaser.Sound.WebAudioSound).setVolume(this.musicVolume())
+    }
+    try {
+      localStorage.setItem(MUSIC_STORAGE_KEY, String(this.musicEnabled))
+    } catch {
+      // Not remembered, but still applied
+    }
+    return this.musicEnabled
+  }
+
+  private musicVolume(): number {
+    return this.musicEnabled ? MUSIC_VOLUME : 0
   }
 
   // Event sound: one-shot coin
@@ -42,21 +72,23 @@ export class SoundManager {
     this.playOneShot(AUDIO_KEY_DIE)
   }
 
-  // Music: start looped background track
+  // Music: start a looped track; a different track replaces the current one
   // Tech contract 4.12: guard against duplicate playback
-  playMusic(): void {
+  playMusic(track: MusicTrack): void {
     try {
-      if (this.isMusicPlaying) {
+      if (this.isMusicPlaying && this.currentTrack === track) {
         return
       }
-      if (!this.scene.cache.audio.exists(AUDIO_KEY_MUSIC)) {
+      if (!this.scene.cache.audio.exists(track)) {
         return
       }
-      this.musicInstance = this.scene.sound.add(AUDIO_KEY_MUSIC, {
+      this.stopMusic()
+      this.musicInstance = this.scene.sound.add(track, {
         loop: true,
-        volume: MUSIC_VOLUME
+        volume: this.musicVolume()
       })
       this.musicInstance.play()
+      this.currentTrack = track
       this.isMusicPlaying = true
       this.isMusicPaused = false
     } catch {

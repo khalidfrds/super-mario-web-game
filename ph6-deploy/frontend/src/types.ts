@@ -52,6 +52,8 @@ export interface BossData {
 
 export type BossState = 'idle' | 'walk' | 'windup' | 'leap' | 'spit' | 'hurt' | 'dead'
 
+export type MusicTrack = 'music_grass' | 'music_cave' | 'music_castle' | 'music_boss'
+
 export type BackdropTheme = 'hills' | 'cave' | 'castle'
 
 export interface LevelConfig {
@@ -59,6 +61,7 @@ export interface LevelConfig {
   name: string
   bgColor: string
   backdrop: BackdropTheme
+  music: MusicTrack
   width: number
   platforms: PlatformData[]
   movingPlatforms: MovingPlatformData[]

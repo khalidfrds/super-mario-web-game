@@ -77,7 +77,8 @@ import {
   HINT_TEXT_MOBILE,
   UI_TEXT_COLOR,
   CENTER_ORIGIN,
-  SOUND_MANAGER_KEY
+  SOUND_MANAGER_KEY,
+  MUSIC_BOSS
 } from '../data/gameConfig'
 
 export class GameScene extends Phaser.Scene {
@@ -305,7 +306,7 @@ export class GameScene extends Phaser.Scene {
     // PH6: Start music after level setup — tech contract 4.12
     // Guard: if music already playing → return (handled inside SoundManager)
     if (this.soundManager) {
-      this.soundManager.playMusic()
+      this.soundManager.playMusic(level.music)
     }
   }
 
@@ -491,6 +492,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.boss.getState() === 'idle' && this.player.x >= data.arenaX) {
       this.boss.startFight()
+      this.soundManager?.playMusic(MUSIC_BOSS)
       // The arena entrance becomes the respawn point
       this.checkpointActivated = true
       this.checkpointX = data.arenaX
@@ -525,6 +527,7 @@ export class GameScene extends Phaser.Scene {
     GameState.score += BOSS_SCORE
     this.events.emit('scoreChanged', GameState.score)
     this.showPopup(boss.x, boss.y, '+' + BOSS_SCORE)
+    this.soundManager?.playMusic(LEVELS[GameState.currentLevelIndex].music)
     this.bossOrbs?.clear(true, true)
     this.tweens.add({
       targets: boss, scaleY: 0, y: boss.y + boss.displayHeight * CENTER_ORIGIN, alpha: 0, duration: BOSS_DEATH_MS

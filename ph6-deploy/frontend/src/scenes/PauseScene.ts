@@ -15,7 +15,11 @@ import {
   CENTER_ORIGIN,
   PAUSE_OVERLAY_ALPHA,
   SCENE_TITLE_Y_DIVISOR,
-  SOUND_MANAGER_KEY
+  SOUND_MANAGER_KEY,
+  SCENE_INFO_FONT_SIZE,
+  SCENE_INFO_LINE_HEIGHT,
+  MUSIC_ON_TEXT,
+  MUSIC_OFF_TEXT
 } from '../data/gameConfig'
 
 export class PauseScene extends Phaser.Scene {
@@ -74,12 +78,27 @@ export class PauseScene extends Phaser.Scene {
       this.doResume()
     })
 
+    this.createMusicToggle(resumeText.y + SCENE_INFO_LINE_HEIGHT * 1.5)
+
     // ESC key also resumes
     if (this.input.keyboard) {
       this.input.keyboard.once('keydown-ESC', () => {
         this.doResume()
       })
     }
+  }
+
+  private createMusicToggle(y: number): void {
+    const soundManager = this.registry.get(SOUND_MANAGER_KEY) as SoundManager | null
+    if (!soundManager) {
+      return
+    }
+    const label = (enabled: boolean): string => (enabled ? MUSIC_ON_TEXT : MUSIC_OFF_TEXT)
+    const text = this.add.text(GAME_WIDTH * CENTER_ORIGIN, y, label(soundManager.isMusicEnabled()), {
+      fontSize: SCENE_INFO_FONT_SIZE + 'px',
+      color: UI_TEXT_COLOR
+    }).setOrigin(CENTER_ORIGIN).setInteractive({ useHandCursor: true })
+    text.on('pointerdown', () => { text.setText(label(soundManager.toggleMusic())) })
   }
 
   // Tech contract 4.14: stop PauseScene → resume GameScene → resumeMusic

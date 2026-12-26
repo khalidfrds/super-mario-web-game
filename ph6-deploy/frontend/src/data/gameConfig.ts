@@ -603,17 +603,23 @@ export const AUDIO_KEY_COIN = 'coin'
 export const AUDIO_KEY_JUMP = 'jump'
 export const AUDIO_KEY_STOMP = 'stomp'
 export const AUDIO_KEY_DIE = 'die'
-export const AUDIO_KEY_MUSIC = 'music'
 
-// PH6 — Audio paths (relative to public/)
-export const AUDIO_PATH_COIN = 'assets/audio/coin.ogg'
-export const AUDIO_PATH_JUMP = 'assets/audio/jump.ogg'
-export const AUDIO_PATH_STOMP = 'assets/audio/stomp.ogg'
-export const AUDIO_PATH_DIE = 'assets/audio/die.ogg'
-export const AUDIO_PATH_MUSIC = 'assets/audio/music.ogg'
+// PH6 — Audio paths (relative to public/). The browser takes the first format it can play
+export const AUDIO_PATH_COIN = ['assets/audio/coin.ogg', 'assets/audio/coin.mp3']
+export const AUDIO_PATH_JUMP = ['assets/audio/jump.ogg', 'assets/audio/jump.mp3']
+export const AUDIO_PATH_STOMP = ['assets/audio/stomp.ogg', 'assets/audio/stomp.mp3']
+export const AUDIO_PATH_DIE = ['assets/audio/die.ogg', 'assets/audio/die.mp3']
 
 // PH6 — Music volume
-export const MUSIC_VOLUME = 0
+export const MUSIC_VOLUME = 0.35
+
+// Background tracks, rendered by tools/make_music.py
+export const MUSIC_TRACKS = ['music_grass', 'music_cave', 'music_castle', 'music_boss'] as const
+export const MUSIC_BOSS = 'music_boss'
+export const MUSIC_PATH_PREFIX = 'assets/audio/'
+export const MUSIC_STORAGE_KEY = 'musicEnabled'
+export const MUSIC_ON_TEXT = 'MUSIC: ON'
+export const MUSIC_OFF_TEXT = 'MUSIC: OFF'
 
 // PH6 — SoundManager registry key
 export const SOUND_MANAGER_KEY = 'soundManager'
