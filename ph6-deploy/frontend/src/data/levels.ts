@@ -1,7 +1,7 @@
 // src/data/levels.ts
 // Level configurations — five levels, the castle with the boss is last
 
-import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData, MovingPlatformData, BlockContent, BossData } from '../types'
+import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData, MovingPlatformData, BlockContent, BossData, DesertData } from '../types'
 import {
   SKY_COLOR,
   CAVE_COLOR,
@@ -32,6 +32,11 @@ import {
   L3_QBLOCK_DATA,
   L3_CHECKPOINT_COL,
   L3_FLAG_COL,
+  L3_QUICKSAND,
+  L3_SLABS,
+  L3_PYRAMID,
+  HINT_TEXT_ICE,
+  HINT_TEXT_SAND,
   L4_ID,
   L4_WIDTH,
   L4_GROUND_SECTIONS,
@@ -133,7 +138,7 @@ function buildEnemies(
   enemyCols: readonly { type: string; col: number; height: number }[]
 ): EnemyData[] {
   return enemyCols.map((e) => ({
-    type: e.type as 'goomba' | 'koopa',
+    type: e.type as EnemyData['type'],
     x: e.col * TILE_SIZE + TILE_HALF,
     y: GROUND_Y - TILE_SIZE * (e.height + ROW_ABOVE_GROUND)
   }))
@@ -196,6 +201,30 @@ function buildBoss(cols: typeof L5_BOSS): BossData {
   }
 }
 
+// Helper: desert features from columns
+function buildDesert(): DesertData {
+  const centerX = (col: number): number => col * TILE_SIZE + TILE_HALF
+  const p = L3_PYRAMID
+  return {
+    quicksand: L3_QUICKSAND.map((pit) => ({
+      fromX: pit.startCol * TILE_SIZE, toX: (pit.startCol + pit.count) * TILE_SIZE
+    })),
+    slabs: L3_SLABS.flatMap((row) => Array.from({ length: row.count }, (_, i) => centerX(row.startCol + i))),
+    insideFromX: p.insideFromCol * TILE_SIZE,
+    insideToX: p.insideToCol * TILE_SIZE,
+    secret: {
+      fromX: p.secretFromCol * TILE_SIZE, toX: p.secretToCol * TILE_SIZE, topY: GROUND_Y - TILE_SIZE * p.secretRows
+    },
+    roomX: centerX(p.roomCol),
+    treasureX: centerX(p.treasureCol),
+    // Floats above a pedestal one tile high
+    treasureY: GROUND_Y - TILE_SIZE - TILE_HALF,
+    doorX: centerX(p.doorCol),
+    boulderFromX: centerX(p.boulderFromCol),
+    boulderStopX: centerX(p.boulderStopCol)
+  }
+}
+
 export const LEVELS: LevelConfig[] = [
   // L1 — Grassland
   {
@@ -244,6 +273,8 @@ export const LEVELS: LevelConfig[] = [
     enemies: buildEnemies(L3_ENEMY_COLS),
     coins: buildCoins(L3_COIN_ROWS),
     questionBlocks: buildQuestionBlocks(L3_QBLOCK_DATA),
+    hint: HINT_TEXT_SAND,
+    desert: buildDesert(),
     boss: null,
     checkpointX: L3_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L3_FLAG_COL * TILE_SIZE + TILE_HALF
@@ -262,6 +293,7 @@ export const LEVELS: LevelConfig[] = [
     coins: buildCoins(L4_COIN_ROWS),
     questionBlocks: buildQuestionBlocks(L4_QBLOCK_DATA),
     slippery: true,
+    hint: HINT_TEXT_ICE,
     boss: null,
     checkpointX: L4_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L4_FLAG_COL * TILE_SIZE + TILE_HALF

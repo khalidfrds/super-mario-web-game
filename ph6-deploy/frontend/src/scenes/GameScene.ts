@@ -6,6 +6,9 @@ import Phaser from 'phaser'
 import { Player } from '../objects/Player'
 import { Coin } from '../objects/Coin'
 import { Goomba } from '../objects/Goomba'
+import { Snake } from '../objects/Snake'
+import { Mummy } from '../objects/Mummy'
+import { DesertWorld } from '../objects/DesertWorld'
 import { Koopa } from '../objects/Koopa'
 import { QuestionBlock } from '../objects/QuestionBlock'
 import { PowerUp } from '../objects/PowerUp'
@@ -76,12 +79,24 @@ import {
   HINT_FONT_SIZE,
   HINT_TEXT_DESKTOP,
   HINT_TEXT_MOBILE,
-  HINT_TEXT_ICE,
+  DIAMOND_SCORE,
+  GAME_WIDTH,
+  UI_ACCENT_COLOR,
+  FOREGROUND_DEPTH,
+  RUN_TEXT_DESKTOP,
+  RUN_TEXT_MOBILE,
+  RUN_WARNING_Y,
+  RUN_WARNING_FONT_SIZE,
+  RUN_WARNING_MS,
+  CHASE_SHAKE_MS,
+  CHASE_SHAKE_INTENSITY,
   UI_TEXT_COLOR,
   CENTER_ORIGIN,
   SOUND_MANAGER_KEY,
   MUSIC_BOSS
 } from '../data/gameConfig'
+
+type Enemy = Goomba | Koopa | Snake
 
 export class GameScene extends Phaser.Scene {
   // Player — created once in create(), persists across levels
@@ -100,7 +115,7 @@ export class GameScene extends Phaser.Scene {
   private coins!: Phaser.Physics.Arcade.StaticGroup
   private coinObjects: Coin[] = []
   private enemies!: Phaser.Physics.Arcade.Group
-  private enemyObjects: (Goomba | Koopa)[] = []
+  private enemyObjects: (Enemy)[] = []
   private questionBlocks!: Phaser.Physics.Arcade.StaticGroup
   private questionBlockObjects: QuestionBlock[] = []
   private powerUps!: Phaser.Physics.Arcade.Group
@@ -108,8 +123,11 @@ export class GameScene extends Phaser.Scene {
 
   // Castle boss — present only on levels that define one
   private boss: Boss | null = null
+  private desert: DesertWorld | null = null
+  private diamondScored: boolean = false
   private bossBar: BossBar | null = null
-  private bossGate: Phaser.Physics.Arcade.StaticGroup | null = null
+  private bossGate: Phaser.GameObjects.Image[] = []
+  private bossGateBlock: Phaser.GameObjects.Zone | null = null
   private bossOrbs: Phaser.Physics.Arcade.Group | null = null
 
   // PH5: Checkpoint
@@ -128,7 +146,7 @@ export class GameScene extends Phaser.Scene {
   private pendingLevelTransition: boolean = false
   private levelTotalCoins: number = 0
   // Enemies that already gave points — respawned ones do not score again
-  private scoredEnemies: Set<Goomba | Koopa> = new Set()
+  private scoredEnemies: Set<Enemy> = new Set()
 
   // Death / respawn state
   private respawnTimer: Phaser.Time.TimerEvent | null = null
@@ -236,9 +254,9 @@ export class GameScene extends Phaser.Scene {
     this.movingPlatforms = level.movingPlatforms.map((data) => new MovingPlatform(this, data))
     this.backdrop = new Backdrop(this, level.backdrop)
 
-    if (levelIndex === 0 || level.slippery) {
+    if (levelIndex === 0 || level.hint) {
       const controls = this.isMobile ? HINT_TEXT_MOBILE : HINT_TEXT_DESKTOP
-      const text = level.slippery ? HINT_TEXT_ICE : controls
+      const text = level.hint ?? controls
       this.hint = this.add.text(HINT_X, HINT_Y, text, {
         fontSize: HINT_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
       }).setOrigin(CENTER_ORIGIN)
@@ -265,6 +283,10 @@ export class GameScene extends Phaser.Scene {
         const koopa = new Koopa(this, e.x, e.y)
         this.enemies.add(koopa)
         this.enemyObjects.push(koopa)
+      } else {
+        const enemy = e.type === 'snake' ? new Snake(this, e.x) : new Mummy(this, e.x, e.y)
+        this.enemies.add(enemy)
+        this.enemyObjects.push(enemy)
       }
     })
     // Re-apply patrol velocities (Architecture Decision 9)
@@ -290,6 +312,18 @@ export class GameScene extends Phaser.Scene {
     this.createFlagpole(level.flagX)
 
     this.createBoss(level.boss)
+    this.diamondScored = false
+    if (level.desert) {
+      this.desert = new DesertWorld(this, level.desert, this.player, this.platforms, {
+        onTreasure: () => { this.handleTreasure() },
+        onChase: () => { this.soundManager?.playMusic(MUSIC_BOSS) },
+        onRumble: () => {
+          this.cameras.main.shake(CHASE_SHAKE_MS, CHASE_SHAKE_INTENSITY)
+          this.soundManager?.playRumble()
+        },
+        onEscape: () => { this.soundManager?.playMusic(level.music) }
+      })
+    }
 
     // Step 17-18: register colliders and overlaps in correct order
     this.registerPhysics()
@@ -401,6 +435,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.enemies, this.enemies, this.handleEnemyEnemyOverlap, undefined, this)
 
     this.registerBossPhysics()
+    this.desert?.registerPhysics(this.enemies, this.fireballs)
 
     // PH5 new overlaps — checkpoint and flagpole
     if (this.checkpointZone) {
@@ -445,7 +480,10 @@ export class GameScene extends Phaser.Scene {
     // Tweens outlive their targets and would crash on a destroyed body
     this.tweens.killTweensOf([...this.coinObjects, ...this.questionBlockObjects])
     this.killPowerUpTweens()
+    this.tweens.killTweensOf(this.enemyObjects)
     this.destroyBoss()
+    this.desert?.destroy()
+    this.desert = null
 
     this.platforms?.destroy(true)
     this.movingPlatforms.forEach((platform) => { platform.destroy() })
@@ -482,18 +520,56 @@ export class GameScene extends Phaser.Scene {
     this.boss = new Boss(this, data)
     this.bossBar = new BossBar(this)
     this.bossOrbs = this.physics.add.group({ allowGravity: false })
-    this.bossGate = this.physics.add.staticGroup()
     for (let row = 0; row < BOSS_GATE_TILES; row++) {
       const y = GAME_HEIGHT - TILE_SIZE * (row + 1) - TILE_SIZE * CENTER_ORIGIN
-      this.bossGate.create(data.gateX, y, 'castleCenter')
+      this.bossGate.push(this.add.image(data.gateX, y, 'castleCenter'))
     }
+    // One tall body: a player could climb the seams between separate stones and skip the fight
+    this.bossGateBlock = this.add.zone(data.gateX, -TILE_SIZE, TILE_SIZE, GAME_HEIGHT * 2)
+    this.physics.add.existing(this.bossGateBlock, true)
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // DESERT
+  // ══════════════════════════════════════════════════════════════════════
+
+  private handleTreasure(): void {
+    // Silence before the boulder comes
+    this.soundManager?.stopMusic()
+    this.soundManager?.playCoin()
+    this.showRunWarning()
+    // Taken again after a respawn, but scores once
+    if (this.diamondScored) { return }
+    this.diamondScored = true
+    GameState.score += DIAMOND_SCORE
+    this.events.emit('scoreChanged', GameState.score)
+    this.showPopup(this.player.x, this.player.y, '+' + DIAMOND_SCORE)
+  }
+
+  private showRunWarning(): void {
+    const warning = this.add.text(GAME_WIDTH * CENTER_ORIGIN, RUN_WARNING_Y, this.isMobile ? RUN_TEXT_MOBILE : RUN_TEXT_DESKTOP, {
+      fontSize: RUN_WARNING_FONT_SIZE + 'px', color: UI_ACCENT_COLOR, fontStyle: 'bold'
+    }).setOrigin(CENTER_ORIGIN).setScrollFactor(0).setDepth(FOREGROUND_DEPTH + 1)
+    this.tweens.add({
+      targets: warning, alpha: 0, delay: RUN_WARNING_MS, duration: POPUP_DURATION_MS,
+      onComplete: () => { warning.destroy() }
+    })
+  }
+
+  private updateDesert(delta: number): void {
+    if (!this.desert) { return }
+    if (this.desert.isPastRoomEntrance()) {
+      this.checkpointActivated = true
+      this.checkpointX = this.desert.getRoomX()
+    }
+    this.desert.update(delta)
   }
 
   private registerBossPhysics(): void {
-    if (!this.boss || !this.bossGate || !this.bossOrbs) { return }
+    if (!this.boss || !this.bossGateBlock || !this.bossOrbs) { return }
     this.physics.add.collider(this.boss, this.platforms)
-    this.physics.add.collider(this.player, this.bossGate)
-    this.physics.add.collider(this.fireballs, this.bossGate)
+    this.physics.add.collider(this.player, this.bossGateBlock)
+    this.physics.add.collider(this.fireballs, this.bossGateBlock)
     this.physics.add.overlap(this.player, this.boss, this.handlePlayerBossOverlap, undefined, this)
     this.physics.add.overlap(this.player, this.bossOrbs, () => { this.player.takeDamage() })
     // With a single sprite and a group, Phaser passes the sprite first
@@ -552,10 +628,10 @@ export class GameScene extends Phaser.Scene {
     })
 
     // Open the way to the flag
-    const tiles = (this.bossGate?.getChildren() ?? []) as Phaser.Physics.Arcade.Sprite[]
-    tiles.forEach((tile) => { tile.disableBody(false, false) })
+    this.bossGateBlock?.destroy()
+    this.bossGateBlock = null
     this.tweens.add({
-      targets: tiles, y: '+=' + TILE_SIZE * BOSS_GATE_TILES, alpha: 0, duration: BOSS_GATE_OPEN_MS
+      targets: this.bossGate, y: '+=' + TILE_SIZE * BOSS_GATE_TILES, alpha: 0, duration: BOSS_GATE_OPEN_MS
     })
   }
 
@@ -573,14 +649,16 @@ export class GameScene extends Phaser.Scene {
 
   private destroyBoss(): void {
     if (this.boss) { this.tweens.killTweensOf(this.boss) }
-    if (this.bossGate?.children) { this.tweens.killTweensOf(this.bossGate.getChildren()) }
+    this.tweens.killTweensOf(this.bossGate)
     this.boss?.destroy()
     this.bossBar?.destroy()
-    this.bossGate?.destroy(true)
+    this.bossGate.forEach((stone) => { stone.destroy() })
+    this.bossGateBlock?.destroy()
     this.bossOrbs?.destroy(true)
     this.boss = null
     this.bossBar = null
-    this.bossGate = null
+    this.bossGate = []
+    this.bossGateBlock = null
     this.bossOrbs = null
   }
 
@@ -616,6 +694,7 @@ export class GameScene extends Phaser.Scene {
       this.dpad.jumpPressed,
       this.dpad.firePressed
     )
+    this.player.setInQuicksand(this.desert?.isInQuicksand() ?? false)
     this.player.update(time, delta)
     this.dpad.setFireAvailable(this.player.getPower() === 'fire')
 
@@ -624,10 +703,11 @@ export class GameScene extends Phaser.Scene {
 
     // Update enemies
     this.enemyObjects.forEach((enemy) => {
-      if (enemy.active) { enemy.update(time, delta) }
+      if (enemy.active) { enemy.update(time, delta, this.player.x) }
     })
 
     this.updateBoss(delta)
+    this.updateDesert(delta)
 
     // Update power-ups
     this.powerUps.getChildren().forEach((child) => {
@@ -810,14 +890,14 @@ export class GameScene extends Phaser.Scene {
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
   ): void {
     const ball = ballObj as Fireball
-    const enemy = enemyObj as Goomba | Koopa
+    const enemy = enemyObj as Enemy
     if (!ball.active || !enemy.active || enemy.getState() === 'dead') { return }
     ball.destroy()
     this.defeatEnemy(enemy)
   }
 
   // Fireball or star kill
-  private defeatEnemy(enemy: Goomba | Koopa): void {
+  private defeatEnemy(enemy: Enemy): void {
     enemy.defeat()
     this.awardEnemyScore(enemy, BONUS_KILL_SCORE)
     this.soundManager?.playStomp()
@@ -886,14 +966,14 @@ export class GameScene extends Phaser.Scene {
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
   ): void {
     const p = playerObj as Player
-    const enemy = enemyObj as Goomba | Koopa
+    const enemy = enemyObj as Enemy
 
     if (!enemy.active || this.isDying || this.isLevelCompleting) { return }
 
     const pBody = p.body as Phaser.Physics.Arcade.Body
     const eBody = enemy.body as Phaser.Physics.Arcade.Body
 
-    if (enemy instanceof Goomba && enemy.getState() === 'dead') { return }
+    if (enemy.getState() === 'dead') { return }
     if (p.isStarActive()) { this.defeatEnemy(enemy); return }
     if (enemy instanceof Koopa && enemy.isShellGraceActive()) { enemy.keepKickGrace(); return }
     if (enemy instanceof Koopa && enemy.getState() === 'in_shell') { enemy.kick(p.x); return }
@@ -904,13 +984,8 @@ export class GameScene extends Phaser.Scene {
 
     if (isStomp) {
       p.applyStompBounce()
-      if (enemy instanceof Goomba) {
-        enemy.stomp()
-        this.awardEnemyScore(enemy, GOOMBA_STOMP_SCORE)
-      } else if (enemy instanceof Koopa) {
-        enemy.stomp()
-        this.awardEnemyScore(enemy, KOOPA_STOMP_SCORE)
-      }
+      enemy.stomp()
+      this.awardEnemyScore(enemy, enemy instanceof Koopa ? KOOPA_STOMP_SCORE : GOOMBA_STOMP_SCORE)
 
       // PH6: Sound — tech contract 4.10
       if (this.soundManager) {
@@ -922,7 +997,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   // Each enemy scores once per level, otherwise dying would farm points
-  private awardEnemyScore(enemy: Goomba | Koopa, points: number): void {
+  private awardEnemyScore(enemy: Enemy, points: number): void {
     if (this.scoredEnemies.has(enemy)) { return }
     this.scoredEnemies.add(enemy)
     GameState.score += points
@@ -934,12 +1009,12 @@ export class GameScene extends Phaser.Scene {
     enemyA: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile,
     enemyB: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
   ): void {
-    const a = enemyA as Goomba | Koopa
-    const b = enemyB as Goomba | Koopa
+    const a = enemyA as Enemy
+    const b = enemyB as Enemy
     if (!a.active || !b.active) { return }
 
     let shell: Koopa | null = null
-    let target: Goomba | Koopa | null = null
+    let target: Enemy | null = null
 
     if (a instanceof Koopa && a.getState() === 'shell_sliding') { shell = a; target = b }
     else if (b instanceof Koopa && b.getState() === 'shell_sliding') { shell = b; target = a }
@@ -1057,6 +1132,10 @@ export class GameScene extends Phaser.Scene {
     // Collected coins stay collected (score is kept, so respawning them would farm points)
 
     this.boss?.resetBoss()
+    if (this.desert) {
+      this.desert.reset()
+      this.soundManager?.playMusic(LEVELS[GameState.currentLevelIndex].music)
+    }
     this.bossOrbs?.clear(true, true)
 
     // Reset enemies

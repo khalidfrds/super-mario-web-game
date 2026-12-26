@@ -15,13 +15,18 @@ import {
 } from '../data/gameConfig'
 
 export class Goomba extends Phaser.Physics.Arcade.Sprite {
-  private currentState: GoombaState = 'patrolling'
+  protected currentState: GoombaState = 'patrolling'
+  private readonly walkAnimation: string
   private startX: number
   private startY: number
   private edgeCheckOffset: number = TILE_SIZE
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'slimeWalk1')
+  constructor(
+    scene: Phaser.Scene, x: number, y: number,
+    texture: string = 'slimeWalk1', walkAnimation: string = 'goomba_walk'
+  ) {
+    super(scene, x, y, texture)
+    this.walkAnimation = walkAnimation
 
     this.startX = x
     this.startY = y
@@ -36,7 +41,7 @@ export class Goomba extends Phaser.Physics.Arcade.Sprite {
 
     // Start patrolling left
     this.setVelocityX(-GOOMBA_SPEED)
-    this.play('goomba_walk')
+    this.play(this.walkAnimation)
   }
 
   getState(): GoombaState {
@@ -126,6 +131,6 @@ export class Goomba extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body
     body.enable = true
 
-    this.play('goomba_walk')
+    this.play(this.walkAnimation)
   }
 }

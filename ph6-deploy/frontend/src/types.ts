@@ -9,7 +9,7 @@ export interface PlatformData {
 }
 
 export interface EnemyData {
-  type: 'goomba' | 'koopa'
+  type: 'goomba' | 'koopa' | 'snake' | 'mummy'
   x: number
   y: number
 }
@@ -59,6 +59,23 @@ export interface BossData {
   gateX: number
 }
 
+export type SnakeState = 'hidden' | 'warn' | 'up' | 'dead'
+
+// World coordinates of the desert features
+export interface DesertData {
+  quicksand: { fromX: number; toX: number }[]
+  slabs: number[]
+  insideFromX: number
+  insideToX: number
+  secret: { fromX: number; toX: number; topY: number }
+  roomX: number
+  treasureX: number
+  treasureY: number
+  doorX: number
+  boulderFromX: number
+  boulderStopX: number
+}
+
 export type BossState = 'idle' | 'walk' | 'windup' | 'leap' | 'spit' | 'hurt' | 'dead'
 
 export type MusicTrack = 'music_grass' | 'music_cave' | 'music_desert' | 'music_snow' | 'music_castle' | 'music_boss'
@@ -78,6 +95,8 @@ export interface LevelConfig {
   coins: CoinData[]
   questionBlocks: QuestionBlockData[]
   slippery?: boolean
+  hint?: string
+  desert?: DesertData
   boss: BossData | null
   checkpointX: number
   flagX: number

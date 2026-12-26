@@ -187,11 +187,26 @@ def render(track):
     return np.tanh(mix / PEAK) * PEAK
 
 
+def rumble():
+    # Rolling stone: low noise in waves, fading at both ends
+    n = int(RATE * 1.5)
+    t = np.arange(n) / RATE
+    noise = np.random.default_rng(3).uniform(-1, 1, n)
+    spectrum = np.fft.rfft(noise)
+    freq = np.fft.rfftfreq(n, 1 / RATE)
+    spectrum *= (freq > 35) / (1 + (freq / 130) ** 3)
+    low = np.fft.irfft(spectrum, n)
+    low *= (0.65 + 0.35 * np.sin(2 * np.pi * 5 * t)) * np.sin(np.pi * t / 1.5) ** 0.7
+    return low / np.abs(low).max() * 0.8
+
+
 def main():
     default = Path(__file__).resolve().parent.parent / 'frontend/public/assets/audio'
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else default
-    for name, track in TRACKS.items():
-        audio = render(track)
+    sounds = {name: (lambda track=track: render(track)) for name, track in TRACKS.items()}
+    sounds['rumble'] = rumble
+    for name, make in sounds.items():
+        audio = make()
         with tempfile.NamedTemporaryFile(suffix='.wav') as tmp:
             with wave.open(tmp.name, 'wb') as f:
                 f.setnchannels(1)
