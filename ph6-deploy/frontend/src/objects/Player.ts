@@ -11,6 +11,8 @@ import {
   PLAYER_TURN_DECEL,
   PLAYER_AIR_CONTROL,
   PLAYER_MAX_ACCEL_STEP_MS,
+  QUICKSAND_MOVE_SPEED,
+  QUICKSAND_SINK_SPEED,
   ICE_ACCEL_FACTOR,
   ICE_DECEL_FACTOR,
   ICE_TURN_FACTOR,
@@ -81,6 +83,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   // Icy level: slower to speed up, stop and turn on the ground
   private onIce: boolean = false
+  // Quicksand: sinks slowly, but can always jump out
+  private inQuicksand: boolean = false
 
   // Dying flag to prevent multiple death triggers
   private isDying: boolean = false
@@ -162,6 +166,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.dpadJumpPrevPressed = jump
   }
 
+  setInQuicksand(inQuicksand: boolean): void {
+    this.inQuicksand = inQuicksand
+  }
+
   setOnIce(onIce: boolean): void {
     this.onIce = onIce
   }
@@ -178,7 +186,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     const body = this.body as Phaser.Physics.Arcade.Body
     // touching.down covers moving platforms, which are not static bodies
-    const onGround = body.blocked.down || body.touching.down
+    const onGround = body.blocked.down || body.touching.down || this.inQuicksand
 
     // Check if fell below the world boundary
     if (this.y > this.scene.physics.world.bounds.height + DEATH_BOUNDARY_OFFSET) {
@@ -227,6 +235,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     const runHeld = this.keyShift?.isDown || this.isTouchRunActive(delta)
     this.updateHorizontalVelocity(direction, runHeld, onGround, delta)
+
+    if (this.inQuicksand) {
+      this.setVelocity(
+        Phaser.Math.Clamp(body.velocity.x, -QUICKSAND_MOVE_SPEED, QUICKSAND_MOVE_SPEED),
+        Math.min(body.velocity.y, QUICKSAND_SINK_SPEED)
+      )
+    }
 
     // JUMP EXECUTION: jump if on ground OR coyote active, AND buffer active or just pressed
     const canJump = onGround || this.coyoteTimer > 0

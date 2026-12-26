@@ -6,6 +6,7 @@ import Phaser from 'phaser'
 import {
   AUDIO_KEY_COIN,
   AUDIO_KEY_JUMP,
+  AUDIO_KEY_RUMBLE,
   AUDIO_KEY_STOMP,
   AUDIO_KEY_DIE,
   MUSIC_VOLUME,
@@ -63,6 +64,10 @@ export class SoundManager {
   }
 
   // Event sound: one-shot stomp
+  playRumble(): void {
+    this.playOneShot(AUDIO_KEY_RUMBLE)
+  }
+
   playStomp(): void {
     this.playOneShot(AUDIO_KEY_STOMP)
   }

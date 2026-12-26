@@ -2,6 +2,7 @@
 // Loads ALL assets from Asset Manifest and creates animations
 
 import Phaser from 'phaser'
+import { createDesertTextures } from '../objects/desertTextures'
 import { createBonusTextures } from '../objects/bonusTextures'
 import { SoundManager } from '../audio/SoundManager'
 import {
@@ -17,7 +18,13 @@ import {
   ANIM_KOOPA_WALK_FRAMERATE,
   ANIM_KOOPA_SHELL_FRAMERATE,
   AUDIO_KEY_COIN,
+  MUMMY_ANIMATION,
+  MUMMY_TEXTURE,
+  MUMMY_STEP_TEXTURE,
+  MUMMY_FRAME_RATE,
   AUDIO_KEY_JUMP,
+  AUDIO_KEY_RUMBLE,
+  AUDIO_PATH_RUMBLE,
   AUDIO_KEY_STOMP,
   AUDIO_KEY_DIE,
   MUSIC_TRACKS,
@@ -94,6 +101,7 @@ export class PreloadScene extends Phaser.Scene {
     // PH6: Audio assets — tech contract 3.4
     this.load.audio(AUDIO_KEY_COIN, AUDIO_PATH_COIN)
     this.load.audio(AUDIO_KEY_JUMP, AUDIO_PATH_JUMP)
+    this.load.audio(AUDIO_KEY_RUMBLE, AUDIO_PATH_RUMBLE)
     this.load.audio(AUDIO_KEY_STOMP, AUDIO_PATH_STOMP)
     this.load.audio(AUDIO_KEY_DIE, AUDIO_PATH_DIE)
     MUSIC_TRACKS.forEach((key) => {
@@ -178,6 +186,13 @@ export class PreloadScene extends Phaser.Scene {
     })
 
     createBonusTextures(this)
+    createDesertTextures(this)
+    this.anims.create({
+      key: MUMMY_ANIMATION,
+      frames: [{ key: MUMMY_TEXTURE }, { key: MUMMY_STEP_TEXTURE }],
+      frameRate: MUMMY_FRAME_RATE,
+      repeat: -1
+    })
 
     // PH6: Create SoundManager after preload completion — tech contract 3.4 step 6
     const soundManager = new SoundManager(this)

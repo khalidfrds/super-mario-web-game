@@ -372,7 +372,7 @@ export const L2_WIDTH = 8120
 
 // Level 3 (desert) and level 4 (snow) layout constants
 export const L3_ID = 3
-export const L3_WIDTH = 8820
+export const L3_WIDTH = 11270
 export const L4_ID = 4
 export const L4_WIDTH = 9380
 
@@ -459,48 +459,55 @@ export const L2_QBLOCK_DATA: readonly { col: number; content: string }[] = [
 export const L2_CHECKPOINT_COL = 54
 export const L2_FLAG_COL = 112
 
+// Desert: sands, then the pyramid (58-148) with the diamond and the boulder chase
 export const L3_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
-  { startCol: 0, count: 16 }, { startCol: 18, count: 18 }, { startCol: 42, count: 16 },
-  { startCol: 61, count: 4 }, { startCol: 68, count: 18 }, { startCol: 92, count: 16 },
-  { startCol: 110, count: 16 }
+  { startCol: 0, count: 10 }, { startCol: 14, count: 14 }, { startCol: 31, count: 8 },
+  { startCol: 45, count: 22 }, { startCol: 72, count: 22 }, { startCol: 98, count: 15 },
+  { startCol: 115, count: 8 }, { startCol: 127, count: 7 }, { startCol: 137, count: 5 },
+  { startCol: 145, count: 16 }
 ]
-// Stepped pyramids at 6 and 46
+// Pits between ground sections that are filled instead of empty
+export const L3_QUICKSAND: readonly { startCol: number; count: number }[] = [
+  { startCol: 10, count: 4 }, { startCol: 39, count: 6 }
+]
+export const L3_SLABS: readonly { startCol: number; count: number }[] = [
+  { startCol: 67, count: 5 }, { startCol: 94, count: 4 }, { startCol: 123, count: 4 }, { startCol: 142, count: 3 }
+]
+// 79-87 is the roof of the secret room; 87 is its solid far wall
 export const L3_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
-  { startCol: 6, heightAbove: 1, count: 5 }, { startCol: 7, heightAbove: 2, count: 3 },
-  { startCol: 8, heightAbove: 3, count: 1 }, { startCol: 23, heightAbove: 2, count: 3 },
-  { startCol: 27, heightAbove: 3, count: 3 }, { startCol: 46, heightAbove: 1, count: 7 },
-  { startCol: 47, heightAbove: 2, count: 5 }, { startCol: 48, heightAbove: 3, count: 3 },
-  { startCol: 72, heightAbove: 1, count: 1 }, { startCol: 73, heightAbove: 2, count: 2 },
-  { startCol: 76, heightAbove: 3, count: 4 }, { startCol: 98, heightAbove: 3, count: 4 },
-  { startCol: 114, heightAbove: 1, count: 3 }, { startCol: 115, heightAbove: 2, count: 2 },
-  { startCol: 116, heightAbove: 3, count: 1 }
+  { startCol: 17, heightAbove: 2, count: 3 }, { startCol: 48, heightAbove: 1, count: 5 },
+  { startCol: 49, heightAbove: 2, count: 3 }, { startCol: 50, heightAbove: 3, count: 1 },
+  { startCol: 76, heightAbove: 1, count: 2 }, { startCol: 77, heightAbove: 2, count: 1 },
+  { startCol: 79, heightAbove: 3, count: 9 }, { startCol: 87, heightAbove: 1, count: 1 },
+  { startCol: 87, heightAbove: 2, count: 1 }, { startCol: 103, heightAbove: 1, count: 1 },
+  { startCol: 118, heightAbove: 1, count: 2 }
 ]
-export const L3_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = [
-  { fromCol: 36, fromHeight: 0, toCol: 40, toHeight: 0, speed: 75 },
-  { fromCol: 86, fromHeight: 0, toCol: 90, toHeight: 0, speed: 85 },
-  { fromCol: 95, fromHeight: 0, toCol: 95, toHeight: 3, speed: 60 }
-]
+export const L3_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = []
 export const L3_ENEMY_COLS: readonly { type: string; col: number; height: number }[] = [
-  { type: 'goomba', col: 13, height: 0 }, { type: 'goomba', col: 25, height: 0 }, { type: 'koopa', col: 31, height: 0 },
-  { type: 'koopa', col: 55, height: 0 }, { type: 'goomba', col: 78, height: 0 }, { type: 'goomba', col: 78, height: 3 },
-  { type: 'koopa', col: 82, height: 0 }, { type: 'goomba', col: 100, height: 3 }, { type: 'koopa', col: 103, height: 0 },
-  { type: 'goomba', col: 119, height: 0 }
+  { type: 'goomba', col: 20, height: 0 }, { type: 'snake', col: 24, height: 0 }, { type: 'snake', col: 34, height: 0 },
+  { type: 'snake', col: 55, height: 0 }, { type: 'mummy', col: 62, height: 0 }, { type: 'mummy', col: 84, height: 3 },
+  { type: 'mummy', col: 91, height: 0 }, { type: 'mummy', col: 131, height: 0 }
 ]
 export const L3_COIN_ROWS: readonly { startCol: number; height: number; count: number }[] = [
-  { startCol: 3, height: 0, count: 2 }, { startCol: 8, height: 3, count: 1 }, { startCol: 16, height: 1, count: 2 },
-  { startCol: 23, height: 2, count: 3 }, { startCol: 27, height: 3, count: 3 }, { startCol: 38, height: 1, count: 2 },
-  { startCol: 43, height: 0, count: 1 }, { startCol: 48, height: 3, count: 3 }, { startCol: 58, height: 1, count: 3 },
-  { startCol: 62, height: 0, count: 2 }, { startCol: 65, height: 1, count: 3 }, { startCol: 73, height: 2, count: 2 },
-  { startCol: 76, height: 3, count: 4 }, { startCol: 88, height: 1, count: 2 }, { startCol: 98, height: 3, count: 4 },
-  { startCol: 104, height: 0, count: 2 }, { startCol: 108, height: 1, count: 2 }, { startCol: 116, height: 3, count: 1 }
+  { startCol: 3, height: 0, count: 2 }, { startCol: 11, height: 1, count: 2 }, { startCol: 17, height: 2, count: 3 },
+  { startCol: 28, height: 1, count: 3 }, { startCol: 40, height: 1, count: 4 }, { startCol: 50, height: 3, count: 1 },
+  { startCol: 68, height: 1, count: 3 }, { startCol: 81, height: 3, count: 5 }, { startCol: 95, height: 1, count: 2 },
+  // Secret room
+  { startCol: 80, height: 0.15, count: 6 }, { startCol: 80, height: 1, count: 6 },
+  { startCol: 113, height: 1, count: 2 }, { startCol: 124, height: 1, count: 2 }, { startCol: 134, height: 1, count: 3 },
+  { startCol: 151, height: 0, count: 3 }
 ]
 export const L3_QBLOCK_DATA: readonly { col: number; content: string }[] = [
-  { col: 4, content: 'mushroom' }, { col: 20, content: 'coin' }, { col: 32, content: 'flower' },
-  { col: 44, content: 'coin' }, { col: 54, content: 'mushroom' }, { col: 70, content: 'star' },
-  { col: 82, content: 'coin' }, { col: 93, content: 'flower' }, { col: 112, content: 'coin' }
+  { col: 5, content: 'mushroom' }, { col: 22, content: 'coin' }, { col: 36, content: 'flower' },
+  { col: 64, content: 'mushroom' }, { col: 74, content: 'coin' }, { col: 90, content: 'flower' },
+  { col: 100, content: 'mushroom' }
 ]
-export const L3_CHECKPOINT_COL = 69
-export const L3_FLAG_COL = 122
+export const L3_CHECKPOINT_COL = 59
+export const L3_FLAG_COL = 156
+export const L3_PYRAMID = {
+  insideFromCol: 58, insideToCol: 149, secretFromCol: 79, secretToCol: 87, secretRows: 2,
+  roomCol: 99, treasureCol: 103, doorCol: 106, boulderFromCol: 94, boulderStopCol: 148
+}
 
 // Ice is slippery here, so landings are wider and most gaps are 2-3 tiles
 export const L4_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
@@ -594,6 +601,82 @@ export const L5_FLAG_COL = 152
 // Castle boss arena, in columns
 export const L5_BOSS = { arenaCol: 134, spawnCol: 145, minCol: 136, maxCol: 147, gateCol: 149 }
 
+// Desert: textures
+export const SNAKE_HIDDEN_TEXTURE = 'snakeHidden'
+export const SNAKE_TEXTURE = 'snake'
+export const MUMMY_TEXTURE = 'mummy'
+export const MUMMY_STEP_TEXTURE = 'mummyStep'
+export const MUMMY_BARE_TEXTURE = 'mummyBare'
+export const DIAMOND_TEXTURE = 'diamond'
+export const BOULDER_TEXTURE = 'boulder'
+export const SLAB_TEXTURE = 'slab'
+export const QUICKSAND_TEXTURE = 'quicksand'
+export const PYRAMID_WALL_TEXTURE = 'pyramidWall'
+export const SAND_GRAIN_TEXTURE = 'sandGrain'
+
+// Desert: quicksand. Standing still is deadly after about two seconds
+export const SAND_SURFACE_Y = GAME_HEIGHT - TILE_SIZE
+export const QUICKSAND_SINK_SPEED = 16
+export const QUICKSAND_MOVE_SPEED = 90
+export const QUICKSAND_DEATH_DEPTH = 52
+export const QUICKSAND_FLOW_SPEED = 14
+
+// Desert: snake
+export const SNAKE_BODY_W = 24
+export const SNAKE_BODY_H = 50
+export const SNAKE_TRIGGER_DISTANCE = 190
+export const SNAKE_WARN_MS = 450
+export const SNAKE_UP_MS = 1100
+export const SNAKE_REST_MS = 1200
+export const SNAKE_SHAKE_PX = 3
+export const SNAKE_SHAKE_MS = 15
+
+// Desert: mummy
+export const MUMMY_ANIMATION = 'mummy_walk'
+export const MUMMY_FRAME_RATE = 4
+export const MUMMY_BODY_W = 28
+export const MUMMY_BODY_H = 54
+export const MUMMY_FLEE_PX = 330
+export const MUMMY_FLEE_MS = 1500
+export const MUMMY_HOP_PX = 14
+export const MUMMY_HOP_MS = 110
+
+// Desert: pyramid
+export const PYRAMID_WALL_DEPTH = -5
+// Drawn past the screen edges, so a camera shake shows no sky
+export const PYRAMID_WALL_MARGIN = 20
+export const PYRAMID_PIT_COLOR = 0x1a110b
+export const FOREGROUND_DEPTH = 2
+export const PYRAMID_SLOPE_COLOR = 0xc98f4e
+export const PYRAMID_SLOPE_W = 260
+export const PYRAMID_TILE_TINT = 0xd0a878
+export const SECRET_FADE_PER_MS = 0.005
+export const SLAB_HEIGHT = 26
+export const SLAB_SHAKE_MS = 500
+export const SLAB_GONE_MS = 2500
+export const SLAB_FALL_SPEED = 420
+export const DIAMOND_BOB_PX = 5
+export const DIAMOND_BOB_MS = 300
+export const DIAMOND_SCORE = 1000
+export const RUN_TEXT_DESKTOP = 'RUN! HOLD SHIFT!'
+export const RUN_TEXT_MOBILE = 'RUN!'
+export const RUN_WARNING_Y = 95
+export const RUN_WARNING_FONT_SIZE = 34
+export const RUN_WARNING_MS = 2200
+export const DOOR_TILES = 5
+export const DOOR_OPEN_MS = 700
+
+// Desert: boulder. A player at full run is faster, so one mistake is forgiven
+export const BOULDER_RADIUS = 75
+export const BOULDER_HIT_RADIUS = 82
+export const BOULDER_DELAY_MS = 1300
+export const BOULDER_SPEED = 200
+export const BOULDER_CATCH_UP_SPEED = 300
+export const BOULDER_CATCH_UP_DISTANCE = 390
+export const CHASE_RUMBLE_MS = 1300
+export const CHASE_SHAKE_MS = 700
+export const CHASE_SHAKE_INTENSITY = 0.004
+
 // Bonuses
 export const FLOWER_TEXTURE = 'itemFlower'
 export const STAR_TEXTURE = 'itemStar'
@@ -676,6 +759,7 @@ export const HINT_FONT_SIZE = 16
 export const HINT_TEXT_DESKTOP = 'ARROWS: MOVE   SPACE: JUMP   SHIFT: RUN   X: FIRE'
 export const HINT_TEXT_MOBILE = 'HOLD AN ARROW TO RUN'
 export const HINT_TEXT_ICE = 'SLIPPERY ICE: BRAKE EARLY!'
+export const HINT_TEXT_SAND = 'QUICKSAND AHEAD: KEEP JUMPING!'
 
 // Coins on platforms sit within reach of a standing player
 export const COIN_ABOVE_PLATFORM = 35
@@ -753,11 +837,13 @@ export const CHECKPOINT_ZONE_WIDTH_MULTIPLIER = 4
 // PH6 — Audio asset keys
 export const AUDIO_KEY_COIN = 'coin'
 export const AUDIO_KEY_JUMP = 'jump'
+export const AUDIO_KEY_RUMBLE = 'rumble'
 export const AUDIO_KEY_STOMP = 'stomp'
 export const AUDIO_KEY_DIE = 'die'
 
 // PH6 — Audio paths (relative to public/). The browser takes the first format it can play
 export const AUDIO_PATH_COIN = ['assets/audio/coin.ogg', 'assets/audio/coin.mp3']
+export const AUDIO_PATH_RUMBLE = ['assets/audio/rumble.ogg', 'assets/audio/rumble.mp3']
 export const AUDIO_PATH_JUMP = ['assets/audio/jump.ogg', 'assets/audio/jump.mp3']
 export const AUDIO_PATH_STOMP = ['assets/audio/stomp.ogg', 'assets/audio/stomp.mp3']
 export const AUDIO_PATH_DIE = ['assets/audio/die.ogg', 'assets/audio/die.mp3']
