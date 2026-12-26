@@ -5,12 +5,14 @@ import Phaser from 'phaser'
 import {
   VIRTUAL_BTN_SIZE,
   VIRTUAL_BTN_MARGIN,
+  VIRTUAL_BTN_MARGIN_BOTTOM,
   VIRTUAL_BTN_ALPHA,
   VIRTUAL_BTN_DEPTH,
   VIRTUAL_BTN_GAP,
   VIRTUAL_BTN_HALF,
   DPAD_ARROW_COLOR,
   DPAD_JUMP_COLOR,
+  DPAD_FIRE_COLOR,
   DPAD_LABEL_FONT_SIZE,
   CENTER_ORIGIN,
   DPAD_LABEL_DEPTH
@@ -20,6 +22,14 @@ export class VirtualDpad {
   public leftPressed: boolean = false
   public rightPressed: boolean = false
   public jumpPressed: boolean = false
+
+  public firePressed: boolean = false
+
+  private isShown: boolean = false
+  private isFireShown: boolean = false
+  private fireBtn!: Phaser.GameObjects.Rectangle
+  private fireLabel!: Phaser.GameObjects.Text
+  private fireBounds!: Phaser.Geom.Rectangle
 
   private leftBtn!: Phaser.GameObjects.Rectangle
   private rightBtn!: Phaser.GameObjects.Rectangle
@@ -34,13 +44,14 @@ export class VirtualDpad {
 
   private scene: Phaser.Scene
 
-  constructor(scene: Phaser.Scene) {
+  // Hidden on desktop until the first real touch (covers touch laptops and iPads)
+  constructor(scene: Phaser.Scene, visible: boolean) {
     this.scene = scene
 
     // Enable up to 4 simultaneous touch points
     scene.input.addPointer(3)
 
-    const bottom = scene.scale.height - VIRTUAL_BTN_MARGIN
+    const bottom = scene.scale.height - VIRTUAL_BTN_MARGIN_BOTTOM
 
     // LEFT button
     const leftX = VIRTUAL_BTN_MARGIN + VIRTUAL_BTN_HALF
@@ -99,16 +110,60 @@ export class VirtualDpad {
       VIRTUAL_BTN_SIZE, VIRTUAL_BTN_SIZE
     )
 
+    // FIRE button — left of jump, shown only while the player has fire power
+    const fireX = jumpX - VIRTUAL_BTN_SIZE - VIRTUAL_BTN_GAP
+    this.fireBtn = scene.add
+      .rectangle(fireX, jumpY, VIRTUAL_BTN_SIZE, VIRTUAL_BTN_SIZE, DPAD_FIRE_COLOR, VIRTUAL_BTN_ALPHA)
+      .setScrollFactor(0)
+      .setDepth(VIRTUAL_BTN_DEPTH)
+    this.fireLabel = scene.add
+      .text(fireX, jumpY, '\u25CF', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000' })
+      .setOrigin(CENTER_ORIGIN)
+      .setScrollFactor(0)
+      .setDepth(DPAD_LABEL_DEPTH)
+    this.fireBounds = new Phaser.Geom.Rectangle(
+      fireX - VIRTUAL_BTN_HALF, jumpY - VIRTUAL_BTN_HALF,
+      VIRTUAL_BTN_SIZE, VIRTUAL_BTN_SIZE
+    )
+
+    this.setVisible(visible)
+
     // Listen at scene level — handles all touches simultaneously
     scene.input.on('pointerdown', this.updateState, this)
     scene.input.on('pointermove', this.updateState, this)
     scene.input.on('pointerup', this.updateState, this)
   }
 
-  private updateState(): void {
+  private setVisible(visible: boolean): void {
+    const parts = [
+      this.leftBtn, this.rightBtn, this.jumpBtn,
+      this.leftLabel, this.rightLabel, this.jumpLabel
+    ]
+    parts.forEach((part) => { part.setVisible(visible) })
+    this.isShown = visible
+    this.setFireAvailable(this.isFireShown)
+  }
+
+  setFireAvailable(available: boolean): void {
+    this.isFireShown = available
+    this.fireBtn.setVisible(this.isShown && available)
+    this.fireLabel.setVisible(this.isShown && available)
+  }
+
+  // Release all buttons — pointerup is not delivered while the scene is paused
+  release(): void {
+    this.firePressed = false
     this.leftPressed = false
     this.rightPressed = false
     this.jumpPressed = false
+  }
+
+  private updateState(pointer: Phaser.Input.Pointer): void {
+    if (pointer.wasTouch && !this.isShown) {
+      this.setVisible(true)
+    }
+
+    this.release()
 
     const manager = this.scene.input
     const pointers = [
@@ -125,6 +180,7 @@ export class VirtualDpad {
       if (Phaser.Geom.Rectangle.Contains(this.leftBounds, x, y))  this.leftPressed  = true
       if (Phaser.Geom.Rectangle.Contains(this.rightBounds, x, y)) this.rightPressed = true
       if (Phaser.Geom.Rectangle.Contains(this.jumpBounds, x, y))  this.jumpPressed  = true
+      if (Phaser.Geom.Rectangle.Contains(this.fireBounds, x, y))  this.firePressed  = true
     }
   }
 
@@ -132,6 +188,8 @@ export class VirtualDpad {
     this.scene.input.off('pointerdown', this.updateState, this)
     this.scene.input.off('pointermove', this.updateState, this)
     this.scene.input.off('pointerup', this.updateState, this)
+    this.fireBtn.destroy()
+    this.fireLabel.destroy()
     this.leftBtn.destroy()
     this.rightBtn.destroy()
     this.jumpBtn.destroy()

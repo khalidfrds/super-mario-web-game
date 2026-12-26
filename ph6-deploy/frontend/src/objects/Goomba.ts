@@ -106,8 +106,14 @@ export class Goomba extends Phaser.Physics.Arcade.Sprite {
 
     // Disappear after delay
     this.scene.time.delayedCall(GOOMBA_DEATH_DELAY_MS, () => {
-      this.setActive(false).setVisible(false)
+      // The level may have been reset during the delay
+      if (this.currentState === 'dead') { this.setActive(false).setVisible(false) }
     })
+  }
+
+  // Defeated by a fireball or star
+  defeat(): void {
+    this.stomp()
   }
 
   resetEnemy(): void {

@@ -2,9 +2,16 @@
 // Mario player with state machine and feel parameters
 
 import Phaser from 'phaser'
-import { PlayerState } from '../types'
+import { PlayerState, PlayerPower } from '../types'
 import {
   PLAYER_MOVE_SPEED,
+  PLAYER_RUN_SPEED,
+  PLAYER_ACCEL,
+  PLAYER_DECEL,
+  PLAYER_TURN_DECEL,
+  PLAYER_AIR_CONTROL,
+  PLAYER_MAX_ACCEL_STEP_MS,
+  TOUCH_RUN_DELAY_MS,
   PLAYER_JUMP_VELOCITY,
   PLAYER_MIN_JUMP_VELOCITY,
   PLAYER_MAX_FALL_SPEED,
@@ -25,6 +32,16 @@ import {
   INVINCIBILITY_BLINK_CYCLE,
   INVINCIBILITY_ALPHA_DIM,
   FULL_ALPHA,
+  CENTER_ORIGIN,
+  PLAYER_FRAME_W,
+  PLAYER_FRAME_H,
+  DIRECTION_LEFT,
+  DIRECTION_RIGHT,
+  STAR_DURATION_MS,
+  STAR_ENDING_MS,
+  STAR_TINTS,
+  STAR_TINT_CYCLE_MS,
+  FIRE_TINT,
   BLINK_PHASE_MODULO
 } from '../data/gameConfig'
 
@@ -48,6 +65,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private keyD!: Phaser.Input.Keyboard.Key
   private keyW!: Phaser.Input.Keyboard.Key
   private keySpace!: Phaser.Input.Keyboard.Key
+  private keyShift!: Phaser.Input.Keyboard.Key
 
   // Virtual d-pad reference
   private dpadLeftPressed: boolean = false
@@ -55,6 +73,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private dpadJumpPressed: boolean = false
   private dpadJumpJustPressed: boolean = false
   private dpadJumpPrevPressed: boolean = false
+  private touchHoldTimer: number = 0
+  private touchHoldDirection: number = 0
 
   // Dying flag to prevent multiple death triggers
   private isDying: boolean = false
@@ -63,8 +83,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private isInvincible: boolean = false
   private invincibilityTimer: number = 0
 
-  // PH4: Power-up state — isBig affects only display size, not hitbox
-  private isBig: boolean = false
+  // Power-up state — affects only display size, not hitbox
+  private power: PlayerPower = 'small'
+  private starTimer: number = 0
+  private keyX!: Phaser.Input.Keyboard.Key
+  private keyF!: Phaser.Input.Keyboard.Key
+  private dpadFireJustPressed: boolean = false
+  private dpadFirePrevPressed: boolean = false
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'alienGreen_stand')
@@ -72,12 +97,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this)
     scene.physics.add.existing(this)
 
-    // Hitbox: setDisplaySize with DISPLAY constants → body matches via frame dims
-    this.setDisplaySize(MARIO_DISPLAY_SMALL_W, MARIO_DISPLAY_SMALL_H)
+    this.applySize()
     const body = this.body as Phaser.Physics.Arcade.Body
-    body.setSize(this.frame.realWidth, this.frame.realHeight, true)
     body.setCollideWorldBounds(false)
-    body.setMaxVelocity(PLAYER_MOVE_SPEED, PLAYER_MAX_FALL_SPEED)
+    body.setMaxVelocity(PLAYER_RUN_SPEED, PLAYER_MAX_FALL_SPEED)
+
+    // Animation frames differ in size, which would shift the hitbox off the ground
+    this.on(Phaser.Animations.Events.ANIMATION_START, this.alignBody, this)
+    this.on(Phaser.Animations.Events.ANIMATION_UPDATE, this.alignBody, this)
 
     // Setup keyboard input
     if (scene.input.keyboard) {
@@ -88,14 +115,40 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.keyD = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D)
       this.keyW = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W)
       this.keySpace = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
+      this.keyShift = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT)
+      this.keyX = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X)
+      this.keyF = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F)
     }
 
     // Start in idle state
     this.play('mario_idle')
   }
 
+  // Scale the sprite for the current power. The hitbox keeps the small size in every state.
+  private applySize(): void {
+    const big = this.power !== 'small'
+    this.setScale(
+      (big ? MARIO_DISPLAY_BIG_W : MARIO_DISPLAY_SMALL_W) / PLAYER_FRAME_W,
+      (big ? MARIO_DISPLAY_BIG_H : MARIO_DISPLAY_SMALL_H) / PLAYER_FRAME_H
+    )
+    const body = this.body as Phaser.Physics.Arcade.Body
+    body.setSize(MARIO_DISPLAY_SMALL_W / this.scaleX, MARIO_DISPLAY_SMALL_H / this.scaleY, false)
+    this.alignBody()
+  }
+
+  // Keep the hitbox at the sprite's feet whatever the current frame size is
+  private alignBody(): void {
+    const body = this.body as Phaser.Physics.Arcade.Body
+    body.setOffset(
+      this.displayOriginX - body.sourceWidth * CENTER_ORIGIN,
+      this.displayOriginY + PLAYER_FRAME_H * CENTER_ORIGIN - body.sourceHeight
+    )
+  }
+
   // Called by VirtualDpad to update touch state
-  setDpadState(left: boolean, right: boolean, jump: boolean): void {
+  setDpadState(left: boolean, right: boolean, jump: boolean, fire: boolean): void {
+    this.dpadFireJustPressed = fire && !this.dpadFirePrevPressed
+    this.dpadFirePrevPressed = fire
     this.dpadLeftPressed = left
     this.dpadRightPressed = right
     this.dpadJumpJustPressed = jump && !this.dpadJumpPrevPressed
@@ -114,12 +167,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     const body = this.body as Phaser.Physics.Arcade.Body
-    const onGround = body.blocked.down
+    // touching.down covers moving platforms, which are not static bodies
+    const onGround = body.blocked.down || body.touching.down
 
     // Check if fell below the world boundary
     if (this.y > this.scene.physics.world.bounds.height + DEATH_BOUNDARY_OFFSET) {
       this.die()
       return
+    }
+
+    // Left edge of the level is a wall, not a pit
+    if (this.x < MARIO_DISPLAY_SMALL_W) {
+      this.x = MARIO_DISPLAY_SMALL_W
     }
 
     // Read input
@@ -152,15 +211,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // Horizontal movement
-    if (leftHeld && !rightHeld) {
-      this.setVelocityX(-PLAYER_MOVE_SPEED)
-      this.setFlipX(true)
-    } else if (rightHeld && !leftHeld) {
-      this.setVelocityX(PLAYER_MOVE_SPEED)
-      this.setFlipX(false)
-    } else {
-      this.setVelocityX(0)
+    const direction = (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0)
+    if (direction !== 0) {
+      this.setFlipX(direction < 0)
     }
+    const runHeld = this.keyShift?.isDown || this.isTouchRunActive(delta)
+    this.updateHorizontalVelocity(direction, runHeld, onGround, delta)
 
     // JUMP EXECUTION: jump if on ground OR coyote active, AND buffer active or just pressed
     const canJump = onGround || this.coyoteTimer > 0
@@ -191,6 +247,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.isJumping = false
     }
 
+    // FIRE
+    const firePressed = [this.keyX, this.keyF]
+      .map((key) => key !== undefined && Phaser.Input.Keyboard.JustDown(key))
+      .includes(true) || this.dpadFireJustPressed
+    if (firePressed && this.power === 'fire') {
+      const facing = this.flipX ? DIRECTION_LEFT : DIRECTION_RIGHT
+      this.scene.events.emit('playerFired', body.center.x + facing * body.halfWidth, body.center.y, facing)
+    }
+
     // Update state machine
     this.updateState(onGround, leftHeld || rightHeld)
 
@@ -209,8 +274,52 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
     }
 
+    if (this.starTimer > 0) {
+      this.starTimer -= delta
+    }
+    this.updateTint()
+
     // Store ground state for next frame
     this.wasOnGround = onGround
+  }
+
+  // Touch run: same d-pad direction held for TOUCH_RUN_DELAY_MS
+  private isTouchRunActive(delta: number): boolean {
+    const direction = (this.dpadRightPressed ? 1 : 0) - (this.dpadLeftPressed ? 1 : 0)
+    if (direction === 0 || direction !== this.touchHoldDirection) {
+      this.touchHoldDirection = direction
+      this.touchHoldTimer = 0
+      return false
+    }
+    this.touchHoldTimer += delta
+    return this.touchHoldTimer >= TOUCH_RUN_DELAY_MS
+  }
+
+  // Move the current speed towards the target speed instead of snapping to it
+  private updateHorizontalVelocity(
+    direction: number,
+    runHeld: boolean,
+    onGround: boolean,
+    delta: number
+  ): void {
+    const vx = (this.body as Phaser.Physics.Arcade.Body).velocity.x
+    // A run can only start on the ground, but is kept through a jump
+    const canRun = runHeld && (onGround || Math.abs(vx) > PLAYER_MOVE_SPEED)
+    const target = direction * (canRun ? PLAYER_RUN_SPEED : PLAYER_MOVE_SPEED)
+
+    let rate = PLAYER_ACCEL
+    if (direction === 0) {
+      rate = PLAYER_DECEL
+    } else if (vx * direction < 0) {
+      rate = PLAYER_TURN_DECEL
+    }
+    if (!onGround) {
+      rate *= PLAYER_AIR_CONTROL
+    }
+
+    const step = rate * Math.min(delta, PLAYER_MAX_ACCEL_STEP_MS) / 1000
+    const diff = target - vx
+    this.setVelocityX(Math.abs(diff) <= step ? target : vx + Math.sign(diff) * step)
   }
 
   private updateState(onGround: boolean, isMoving: boolean): void {
@@ -236,6 +345,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private updateAnimation(): void {
+    // Legs move faster when running
+    const speed = Math.abs((this.body as Phaser.Physics.Arcade.Body).velocity.x)
+    this.anims.timeScale = this.currentState === 'walking'
+      ? Math.max(1, speed / PLAYER_MOVE_SPEED)
+      : 1
+
     switch (this.currentState) {
       case 'idle':
         this.play('mario_idle', true)
@@ -285,14 +400,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return false
     }
 
+    if (this.isStarActive()) {
+      return false
+    }
+
     // 2. if dying → return false
     if (this.isDying) {
       return false
     }
 
-    // 3. if big → shrink, no life loss
-    if (this.isBig) {
-      this.shrinkSmall()
+    // 3. fire → big → small, no life loss
+    if (this.power !== 'small') {
+      this.setPower(this.power === 'fire' ? 'big' : 'small')
+      this.activateSpawnProtection()
       return false
     }
 
@@ -305,54 +425,46 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.isInvincible
   }
 
-  getIsBig(): boolean {
-    return this.isBig
+  getPower(): PlayerPower {
+    return this.power
   }
 
-  // Tech contract 4.8: growBig()
+  // Change power, keeping the feet where they are
+  setPower(power: PlayerPower): void {
+    const heightBefore = this.scaleY * PLAYER_FRAME_H
+    this.power = power
+    this.applySize()
+    this.y -= (this.scaleY * PLAYER_FRAME_H - heightBefore) * CENTER_ORIGIN
+    this.updateTint()
+  }
+
+  // Mushroom: only small players grow; fire power is not downgraded
   growBig(): void {
-    // 1. guard: already big
-    if (this.isBig) {
+    if (this.power !== 'small') {
       return
     }
-
-    // 2. isBig = true
-    this.isBig = true
-
-    // 4. setDisplaySize to big visual
-    this.setDisplaySize(MARIO_DISPLAY_BIG_W, MARIO_DISPLAY_BIG_H)
-
-    // Body stays at small-display size to prevent collision displacement.
-    // Phaser: body = sourceSize * scale. Compute sourceH so body = small display H.
-    const body = this.body as Phaser.Physics.Arcade.Body
-    const frameW = this.frame.realWidth
-    const frameH = this.frame.realHeight
-    const sourceH = Math.round(MARIO_DISPLAY_SMALL_H * frameH / MARIO_DISPLAY_BIG_H)
-    body.setSize(frameW, sourceH, true)
-
-    // 7. activateSpawnProtection — prevent instant damage after power-up
+    this.setPower('big')
     this.activateSpawnProtection()
   }
 
-  // Tech contract 4.10: shrinkSmall()
-  shrinkSmall(): void {
-    // 1. guard: not big
-    if (!this.isBig) {
-      return
+  startStar(): void {
+    this.starTimer = STAR_DURATION_MS
+  }
+
+  isStarActive(): boolean {
+    return this.starTimer > 0
+  }
+
+  private updateTint(): void {
+    if (this.isStarActive()) {
+      // Colours change slower when the star is about to end
+      const cycle = this.starTimer < STAR_ENDING_MS ? STAR_TINT_CYCLE_MS * 3 : STAR_TINT_CYCLE_MS
+      this.setTint(STAR_TINTS[Math.floor(this.starTimer / cycle) % STAR_TINTS.length])
+    } else if (this.power === 'fire') {
+      this.setTint(FIRE_TINT)
+    } else {
+      this.clearTint()
     }
-
-    // 2. isBig = false
-    this.isBig = false
-
-    // 3. setDisplaySize to small visual
-    this.setDisplaySize(MARIO_DISPLAY_SMALL_W, MARIO_DISPLAY_SMALL_H)
-
-    // Body matches display
-    const body = this.body as Phaser.Physics.Arcade.Body
-    body.setSize(this.frame.realWidth, this.frame.realHeight, true)
-
-    // 5. activateSpawnProtection
-    this.activateSpawnProtection()
   }
 
   // Architecture Decision 11 / tech contract 5.3:
@@ -374,6 +486,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.jumpBufferTimer = 0
     this.wasOnGround = false
     this.jumpKeyHeld = false
+    this.touchHoldTimer = 0
+    this.touchHoldDirection = 0
     this.setFlipX(false)
     // Tech contract 4.12: explicit invincibility state reset
     this.isInvincible = false
@@ -381,12 +495,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setAlpha(FULL_ALPHA)
     this.play('mario_idle', true)
 
-    // PH4: force small state on respawn
-    this.isBig = false
-    this.setDisplaySize(MARIO_DISPLAY_SMALL_W, MARIO_DISPLAY_SMALL_H)
+    // Force small state on respawn
+    this.power = 'small'
+    this.starTimer = 0
+    this.applySize()
+    this.updateTint()
 
     const body = this.body as Phaser.Physics.Arcade.Body
-    body.setSize(this.frame.realWidth, this.frame.realHeight, true)
     body.checkCollision.none = false
     body.setCollideWorldBounds(false)
   }

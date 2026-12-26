@@ -52,6 +52,8 @@ export class WinScene extends Phaser.Scene {
   }
 
   create(data: WinData): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     this.cameras.main.setBackgroundColor(UI_BG_COLOR)
     this.isSubmitting = false
 
@@ -263,6 +265,7 @@ export class WinScene extends Phaser.Scene {
           // Tech contract 4.5: WinScene → LeaderboardScene
           this.cleanupInput()
           this.scene.stop('WinScene')
+          this.scene.stop('HUDScene')
           this.scene.stop('GameScene')
           this.scene.start('LeaderboardScene')
         })

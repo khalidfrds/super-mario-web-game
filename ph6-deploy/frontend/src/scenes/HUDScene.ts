@@ -12,7 +12,18 @@ import {
   HUD_DEPTH,
   HUD_HEART_SPACING,
   HUD_COINS_ICON_OFFSET,
+  HUD_ICON_SIZE,
+  HUD_HEARTS_X,
+  HUD_COINS_X,
+  HUD_PAUSE_BTN_SIZE,
+  HUD_PAUSE_BTN_ALPHA,
+  HUD_PAUSE_BAR_W,
+  HUD_PAUSE_BAR_H,
+  HUD_PAUSE_BAR_OFFSET,
+  DPAD_ARROW_COLOR,
+  FULL_ALPHA,
   LIVES_START,
+  LIVES_MAX,
   LEVEL_TIMER_START,
   TIMER_INTERVAL_MS,
   TIMER_DIGITS,
@@ -34,6 +45,8 @@ export class HUDScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     this.heartImages = []
     this.cameras.main.setBackgroundColor('rgba(0,0,0,0)')
 
@@ -50,27 +63,27 @@ export class HUDScene extends Phaser.Scene {
     ).setScrollFactor(0).setDepth(HUD_DEPTH)
 
     // Lives — top center (read from GameState)
-    const heartsStartX = GAME_WIDTH * CENTER_ORIGIN - HUD_HEART_SPACING
-    for (let i = 0; i < LIVES_START; i++) {
+    for (let i = 0; i < LIVES_MAX; i++) {
       const texture = i < GameState.lives ? 'hud_heartFull' : 'hud_heartEmpty'
       const heart = this.add.image(
-        heartsStartX + i * HUD_HEART_SPACING,
+        HUD_HEARTS_X + i * HUD_HEART_SPACING,
         HUD_PADDING + HUD_FONT_SIZE * CENTER_ORIGIN,
         texture
       ).setScrollFactor(0).setDepth(HUD_DEPTH)
+      heart.setScale(HUD_ICON_SIZE / heart.width)
+      heart.setVisible(i < Math.max(LIVES_START, GameState.lives))
       this.heartImages.push(heart)
     }
 
     // Coins
-    const coinsX = GAME_WIDTH * CENTER_ORIGIN + HUD_HEART_SPACING + HUD_HEART_SPACING
     this.add.image(
-      coinsX,
+      HUD_COINS_X,
       HUD_PADDING + HUD_FONT_SIZE * CENTER_ORIGIN,
       'hud_coins'
-    ).setScrollFactor(0).setDepth(HUD_DEPTH)
+    ).setDisplaySize(HUD_ICON_SIZE, HUD_ICON_SIZE).setScrollFactor(0).setDepth(HUD_DEPTH)
 
     this.coinsText = this.add.text(
-      coinsX + HUD_PADDING + HUD_COINS_ICON_OFFSET,
+      HUD_COINS_X + HUD_PADDING + HUD_COINS_ICON_OFFSET,
       HUD_PADDING,
       'x' + GameState.coins.toString(),
       {
@@ -80,10 +93,10 @@ export class HUDScene extends Phaser.Scene {
       }
     ).setScrollFactor(0).setDepth(HUD_DEPTH)
 
-    // Timer — top right
+    // Timer — top right, left of the pause button
     this.timerValue = LEVEL_TIMER_START
     this.timerText = this.add.text(
-      GAME_WIDTH - HUD_PADDING,
+      GAME_WIDTH - HUD_PADDING - HUD_PAUSE_BTN_SIZE - HUD_PADDING,
       HUD_PADDING,
       this.formatTimer(this.timerValue),
       {
@@ -92,6 +105,8 @@ export class HUDScene extends Phaser.Scene {
         fontStyle: 'bold'
       }
     ).setOrigin(RIGHT_ORIGIN, 0).setScrollFactor(0).setDepth(HUD_DEPTH)
+
+    this.createPauseButton()
 
     // Listen for events from GameScene
     const gameScene = this.scene.get('GameScene')
@@ -117,6 +132,25 @@ export class HUDScene extends Phaser.Scene {
     }, this)
 
     this.startTimer()
+  }
+
+  // Pause button — the only way to pause on touch devices
+  private createPauseButton(): void {
+    const x = GAME_WIDTH - HUD_PADDING - HUD_PAUSE_BTN_SIZE * CENTER_ORIGIN
+    const y = HUD_PADDING + HUD_FONT_SIZE * CENTER_ORIGIN
+
+    this.add.rectangle(x, y, HUD_PAUSE_BTN_SIZE, HUD_PAUSE_BTN_SIZE, 0, HUD_PAUSE_BTN_ALPHA)
+      .setDepth(HUD_DEPTH)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        this.scene.get('GameScene').events.emit('pauseRequested')
+      })
+
+    const barXs = [x - HUD_PAUSE_BAR_OFFSET, x + HUD_PAUSE_BAR_OFFSET]
+    barXs.forEach((barX) => {
+      this.add.rectangle(barX, y, HUD_PAUSE_BAR_W, HUD_PAUSE_BAR_H, DPAD_ARROW_COLOR, FULL_ALPHA)
+        .setDepth(HUD_DEPTH)
+    })
   }
 
   private formatTimer(value: number): string {
@@ -166,6 +200,8 @@ export class HUDScene extends Phaser.Scene {
       if (!this.heartImages[i] || !this.heartImages[i].active) {
         continue
       }
+      // Hearts beyond the starting three appear only while owned
+      this.heartImages[i].setVisible(i < Math.max(LIVES_START, lives))
       if (i < lives) {
         this.heartImages[i].setTexture('hud_heartFull')
       } else {

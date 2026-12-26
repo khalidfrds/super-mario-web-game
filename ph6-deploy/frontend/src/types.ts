@@ -19,19 +19,37 @@ export interface CoinData {
   y: number
 }
 
+export type PowerUpKind = 'mushroom' | 'flower' | 'star'
+export type BlockContent = 'coin' | PowerUpKind
+export type PlayerPower = 'small' | 'big' | 'fire'
+
 export interface QuestionBlockData {
   x: number
   y: number
-  content: 'coin' | 'mushroom'
+  content: BlockContent
 }
+
+export interface MovingPlatformData {
+  fromX: number
+  fromY: number
+  toX: number
+  toY: number
+  width: number
+  height: number
+  speed: number
+  tileType: string
+}
+
+export type BackdropTheme = 'hills' | 'cave' | 'castle'
 
 export interface LevelConfig {
   id: number
   name: string
   bgColor: string
-  bgAsset: string | null
+  backdrop: BackdropTheme
   width: number
   platforms: PlatformData[]
+  movingPlatforms: MovingPlatformData[]
   enemies: EnemyData[]
   coins: CoinData[]
   questionBlocks: QuestionBlockData[]
@@ -54,7 +72,7 @@ export type KoopaState = 'patrolling' | 'in_shell' | 'shell_sliding'
 
 export type QuestionBlockState = 'active' | 'bumping' | 'empty'
 
-export type MushroomState = 'idle' | 'emerging' | 'moving' | 'collected'
+export type PowerUpState = 'idle' | 'emerging' | 'moving' | 'collected'
 
 export interface ScoreEntry {
   rank: number

@@ -8,7 +8,10 @@ import { Coin } from '../objects/Coin'
 import { Goomba } from '../objects/Goomba'
 import { Koopa } from '../objects/Koopa'
 import { QuestionBlock } from '../objects/QuestionBlock'
-import { Mushroom } from '../objects/Mushroom'
+import { PowerUp } from '../objects/PowerUp'
+import { Fireball } from '../objects/Fireball'
+import { MovingPlatform } from '../objects/MovingPlatform'
+import { Backdrop } from '../objects/Backdrop'
 import { VirtualDpad } from '../objects/VirtualDpad'
 import { SoundManager } from '../audio/SoundManager'
 import { LEVELS } from '../data/levels'
@@ -42,6 +45,20 @@ import {
   BLINK_PHASE_MODULO,
   CHECKPOINT_ZONE_WIDTH_MULTIPLIER,
   NEXT_LEVEL_OFFSET,
+  LIVES_MAX,
+  COINS_PER_LIFE,
+  BONUS_KILL_SCORE,
+  FIREBALL_MAX,
+  POPUP_RISE,
+  POPUP_DURATION_MS,
+  POPUP_FONT_SIZE,
+  HINT_X,
+  HINT_Y,
+  HINT_FONT_SIZE,
+  HINT_TEXT_DESKTOP,
+  HINT_TEXT_MOBILE,
+  UI_TEXT_COLOR,
+  CENTER_ORIGIN,
   SOUND_MANAGER_KEY
 } from '../data/gameConfig'
 
@@ -53,13 +70,17 @@ export class GameScene extends Phaser.Scene {
 
   // Level runtime groups — destroyed and recreated per loadLevel()
   private platforms!: Phaser.Physics.Arcade.StaticGroup
+  private movingPlatforms: MovingPlatform[] = []
+  private backdrop: Backdrop | null = null
+  private hint: Phaser.GameObjects.Text | null = null
   private coins!: Phaser.Physics.Arcade.StaticGroup
   private coinObjects: Coin[] = []
   private enemies!: Phaser.Physics.Arcade.Group
   private enemyObjects: (Goomba | Koopa)[] = []
   private questionBlocks!: Phaser.Physics.Arcade.StaticGroup
   private questionBlockObjects: QuestionBlock[] = []
-  private mushrooms!: Phaser.Physics.Arcade.Group
+  private powerUps!: Phaser.Physics.Arcade.Group
+  private fireballs!: Phaser.Physics.Arcade.Group
 
   // PH5: Checkpoint
   private checkpointActivated: boolean = false
@@ -76,6 +97,8 @@ export class GameScene extends Phaser.Scene {
   private isLevelCompleting: boolean = false
   private pendingLevelTransition: boolean = false
   private levelTotalCoins: number = 0
+  // Enemies that already gave points — respawned ones do not score again
+  private scoredEnemies: Set<Goomba | Koopa> = new Set()
 
   // Death / respawn state
   private respawnTimer: Phaser.Time.TimerEvent | null = null
@@ -93,6 +116,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(data?: { restart?: boolean }): void {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
     if (data?.restart) {
       resetGameState()
     }
@@ -103,7 +128,7 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, PLAYER_START_X, PLAYER_START_Y)
 
     // D-pad — created once
-    this.dpad = new VirtualDpad(this)
+    this.dpad = new VirtualDpad(this, this.isMobile)
 
     // Pause key — ESC
     if (this.input.keyboard) {
@@ -144,6 +169,7 @@ export class GameScene extends Phaser.Scene {
 
     // Step 5: reset per-level coin counter
     GameState.levelCoinsCollected = 0
+    this.scoredEnemies.clear()
 
     // Step 6: clear level-specific timers/events
     this.time.removeAllEvents()
@@ -167,6 +193,16 @@ export class GameScene extends Phaser.Scene {
       const tile = this.platforms.create(p.x, p.y, p.tileType) as Phaser.Physics.Arcade.Sprite
       tile.refreshBody()
     })
+
+    this.movingPlatforms = level.movingPlatforms.map((data) => new MovingPlatform(this, data))
+    this.backdrop = new Backdrop(this, level.backdrop)
+
+    if (levelIndex === 0) {
+      const text = this.isMobile ? HINT_TEXT_MOBILE : HINT_TEXT_DESKTOP
+      this.hint = this.add.text(HINT_X, HINT_Y, text, {
+        fontSize: HINT_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
+      }).setOrigin(CENTER_ORIGIN)
+    }
 
     // Step 12: recreate coins
     this.coins = this.physics.add.staticGroup()
@@ -197,13 +233,14 @@ export class GameScene extends Phaser.Scene {
     // Step 14: recreate questionBlocks
     this.questionBlocks = this.physics.add.staticGroup()
     this.questionBlockObjects = []
-    this.mushrooms = this.physics.add.group()
+    this.powerUps = this.physics.add.group()
+    this.fireballs = this.physics.add.group()
 
     level.questionBlocks.forEach((qb) => {
       const block = new QuestionBlock(this, qb.x, qb.y, qb.content)
       this.questionBlocks.add(block)
       this.questionBlockObjects.push(block)
-      block.setMushroomsGroup(this.mushrooms)
+      block.setPowerUpsGroup(this.powerUps)
     })
 
     // Step 15: recreate checkpoint
@@ -215,8 +252,10 @@ export class GameScene extends Phaser.Scene {
     // Step 17-18: register colliders and overlaps in correct order
     this.registerPhysics()
 
-    // Step 19: reset player to level start
+    // Step 19: reset player to level start, keeping the power from the previous level
+    const power = this.player.getPower()
     this.player.resetPlayer(PLAYER_START_X, PLAYER_START_Y)
+    this.player.setPower(power)
     this.player.activateSpawnProtection()
 
     // Step 20: update camera bounds
@@ -298,13 +337,18 @@ export class GameScene extends Phaser.Scene {
   private registerPhysics(): void {
     // Colliders first — same order as PH4 tech contract
     this.physics.add.collider(this.player, this.platforms)
+    this.physics.add.collider(this.player, this.movingPlatforms)
     this.physics.add.collider(this.enemies, this.platforms)
     this.physics.add.collider(this.player, this.questionBlocks, this.handleQuestionBlockHit, undefined, this)
-    this.physics.add.collider(this.mushrooms, this.platforms)
-    this.physics.add.collider(this.mushrooms, this.questionBlocks)
+    this.physics.add.collider(this.powerUps, this.platforms)
+    this.physics.add.collider(this.powerUps, this.questionBlocks)
+    this.physics.add.collider(this.fireballs, this.platforms)
+    this.physics.add.collider(this.fireballs, this.questionBlocks)
+    this.physics.add.collider(this.fireballs, this.movingPlatforms)
+    this.physics.add.overlap(this.fireballs, this.enemies, this.handleFireballHit, undefined, this)
 
     // Overlaps — mushroom BEFORE enemy so collection + spawn protection fires first
-    this.physics.add.overlap(this.player, this.mushrooms, this.handleMushroomCollect, undefined, this)
+    this.physics.add.overlap(this.player, this.powerUps, this.handlePowerUpCollect, undefined, this)
     this.physics.add.overlap(this.player, this.coins, this.collectCoin, undefined, this)
     this.physics.add.overlap(this.player, this.enemies, this.handlePlayerEnemyOverlap, undefined, this)
 
@@ -330,12 +374,16 @@ export class GameScene extends Phaser.Scene {
     this.events.off('timerExpired')
     this.events.off('blockCoinCollected')
     this.events.off('playerJumped')
+    this.events.off('pauseRequested')
+    this.events.off('playerFired')
 
     this.events.on('playerDied', this.handlePlayerDeath, this)
     this.events.on('playerDamaged', this.handlePlayerDamaged, this)
     this.events.on('timerExpired', this.handleTimerExpired, this)
     this.events.on('blockCoinCollected', this.handleBlockCoinCollected, this)
     this.events.on('playerJumped', this.handlePlayerJumped, this)
+    this.events.on('pauseRequested', this.doPause, this)
+    this.events.on('playerFired', this.handlePlayerFired, this)
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -343,11 +391,22 @@ export class GameScene extends Phaser.Scene {
   // ══════════════════════════════════════════════════════════════════════
 
   private destroyLevelObjects(): void {
+    // Tweens outlive their targets and would crash on a destroyed body
+    this.tweens.killTweensOf([...this.coinObjects, ...this.questionBlockObjects])
+    this.killPowerUpTweens()
+
     this.platforms?.destroy(true)
+    this.movingPlatforms.forEach((platform) => { platform.destroy() })
+    this.movingPlatforms = []
+    this.backdrop?.destroy()
+    this.backdrop = null
+    this.hint?.destroy()
+    this.hint = null
     this.coins?.destroy(true)
     this.enemies?.destroy(true)
     this.questionBlocks?.destroy(true)
-    this.mushrooms?.destroy(true)
+    this.powerUps?.destroy(true)
+    this.fireballs?.destroy(true)
 
     this.coinObjects = []
     this.enemyObjects = []
@@ -362,11 +421,22 @@ export class GameScene extends Phaser.Scene {
     if (this.flagpoleZone) { this.flagpoleZone.destroy(); this.flagpoleZone = null }
   }
 
+  private killPowerUpTweens(): void {
+    // The group is already gone when the scene itself is shutting down
+    if (this.powerUps?.children) {
+      this.tweens.killTweensOf(this.powerUps.getChildren())
+    }
+  }
+
   // ══════════════════════════════════════════════════════════════════════
   // UPDATE LOOP
   // ══════════════════════════════════════════════════════════════════════
 
   update(time: number, delta: number): void {
+    // World scenery keeps moving during the death animation
+    this.movingPlatforms.forEach((platform) => { platform.update() })
+    this.backdrop?.update()
+
     if (this.isGameOver || this.isDying || this.isLevelCompleting) {
       return
     }
@@ -380,19 +450,24 @@ export class GameScene extends Phaser.Scene {
     this.player.setDpadState(
       this.dpad.leftPressed,
       this.dpad.rightPressed,
-      this.dpad.jumpPressed
+      this.dpad.jumpPressed,
+      this.dpad.firePressed
     )
     this.player.update(time, delta)
+    this.dpad.setFireAvailable(this.player.getPower() === 'fire')
+
+    // Copy the list: a fireball may destroy itself while updating
+    this.fireballs.getChildren().slice().forEach((ball) => { ball.update(time, delta) })
 
     // Update enemies
     this.enemyObjects.forEach((enemy) => {
       if (enemy.active) { enemy.update(time, delta) }
     })
 
-    // Update mushrooms
-    this.mushrooms.getChildren().forEach((child) => {
-      const mushroom = child as Mushroom
-      if (mushroom.active) { mushroom.update(time, delta) }
+    // Update power-ups
+    this.powerUps.getChildren().forEach((child) => {
+      const item = child as PowerUp
+      if (item.active) { item.update(time, delta) }
     })
   }
 
@@ -401,8 +476,12 @@ export class GameScene extends Phaser.Scene {
   // ══════════════════════════════════════════════════════════════════════
 
   private doPause(): void {
-    if (this.isLevelCompleting) { return }
+    if (this.isLevelCompleting || this.isDying || this.isGameOver) { return }
     if (this.scene.isActive('PauseScene')) { return }
+
+    // Releases are not delivered while paused — clear held input now
+    this.dpad.release()
+    this.input.keyboard?.resetKeys()
 
     // PH6: Pause music before launching PauseScene — tech contract 4.13
     if (this.soundManager) {
@@ -410,6 +489,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.scene.launch('PauseScene')
+    // HUD owns the level timer, so it must stop too
+    this.scene.pause('HUDScene')
     this.scene.pause()
   }
 
@@ -506,12 +587,7 @@ export class GameScene extends Phaser.Scene {
     const coin = coinObj as Coin
     coin.collect()
 
-    GameState.score += COIN_SCORE
-    GameState.coins++
-    GameState.levelCoinsCollected++
-
-    this.events.emit('scoreChanged', GameState.score)
-    this.events.emit('coinsChanged', GameState.coins)
+    this.addCoin()
 
     // PH6: Sound — tech contract 4.8
     if (this.soundManager) {
@@ -519,13 +595,67 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private handleBlockCoinCollected(): void {
+  private addCoin(): void {
     GameState.score += COIN_SCORE
     GameState.coins++
     GameState.levelCoinsCollected++
 
+    if (GameState.coins % COINS_PER_LIFE === 0) {
+      if (GameState.lives < LIVES_MAX) {
+        GameState.lives++
+        this.events.emit('livesChanged', GameState.lives)
+        this.showPopup(this.player.x, this.player.y, '1UP')
+      } else {
+        GameState.score += LIFE_BONUS_SCORE
+        this.showPopup(this.player.x, this.player.y, '+' + LIFE_BONUS_SCORE)
+      }
+    }
+
     this.events.emit('scoreChanged', GameState.score)
     this.events.emit('coinsChanged', GameState.coins)
+  }
+
+  // Short text that floats up from a point in the world
+  private showPopup(x: number, y: number, text: string): void {
+    const popup = this.add.text(x, y - POPUP_RISE, text, {
+      fontSize: POPUP_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
+    }).setOrigin(CENTER_ORIGIN)
+    this.tweens.add({
+      targets: popup,
+      y: popup.y - POPUP_RISE,
+      alpha: 0,
+      duration: POPUP_DURATION_MS,
+      onComplete: () => { popup.destroy() }
+    })
+  }
+
+  private handlePlayerFired(x: number, y: number, direction: number): void {
+    if (this.fireballs.getLength() >= FIREBALL_MAX) { return }
+    const ball = new Fireball(this, x, y)
+    this.fireballs.add(ball)
+    ball.launch(direction)
+  }
+
+  private handleFireballHit(
+    ballObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile,
+    enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
+  ): void {
+    const ball = ballObj as Fireball
+    const enemy = enemyObj as Goomba | Koopa
+    if (!ball.active || !enemy.active || enemy.getState() === 'dead') { return }
+    ball.destroy()
+    this.defeatEnemy(enemy)
+  }
+
+  // Fireball or star kill
+  private defeatEnemy(enemy: Goomba | Koopa): void {
+    enemy.defeat()
+    this.awardEnemyScore(enemy, BONUS_KILL_SCORE)
+    this.soundManager?.playStomp()
+  }
+
+  private handleBlockCoinCollected(): void {
+    this.addCoin()
 
     // PH6: Sound — tech contract 4.8 (same for block coin)
     if (this.soundManager) {
@@ -554,20 +684,28 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ══════════════════════════════════════════════════════════════════════
-  // PH4: MUSHROOM COLLECT
+  // POWER-UP COLLECT
   // ══════════════════════════════════════════════════════════════════════
 
-  private handleMushroomCollect(
+  private handlePowerUpCollect(
     playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile,
-    mushroomObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
+    itemObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
   ): void {
-    const mushroom = mushroomObj as Mushroom
-    if (mushroom.getState() !== 'moving') { return }
-    if (!mushroom.active) { return }
+    const item = itemObj as PowerUp
+    if (item.getState() !== 'moving') { return }
+    if (!item.active) { return }
 
-    mushroom.collect()
+    item.collect()
     const player = playerObj as Player
-    player.growBig()
+    const kind = item.getKind()
+    if (kind === 'mushroom') {
+      player.growBig()
+    } else if (kind === 'flower') {
+      player.setPower('fire')
+    } else {
+      player.startStar()
+    }
+    this.soundManager?.playCoin()
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -587,22 +725,23 @@ export class GameScene extends Phaser.Scene {
     const eBody = enemy.body as Phaser.Physics.Arcade.Body
 
     if (enemy instanceof Goomba && enemy.getState() === 'dead') { return }
+    if (p.isStarActive()) { this.defeatEnemy(enemy); return }
+    if (enemy instanceof Koopa && enemy.isShellGraceActive()) { enemy.keepKickGrace(); return }
     if (enemy instanceof Koopa && enemy.getState() === 'in_shell') { enemy.kick(p.x); return }
     if (enemy instanceof Koopa && enemy.getState() === 'shell_sliding') { p.takeDamage(); return }
 
-    const isStomp = eBody.blocked.down &&
+    const isStomp = pBody.velocity.y >= 0 &&
                     pBody.bottom <= eBody.top + STOMP_THRESHOLD
 
     if (isStomp) {
       p.applyStompBounce()
       if (enemy instanceof Goomba) {
         enemy.stomp()
-        GameState.score += GOOMBA_STOMP_SCORE
+        this.awardEnemyScore(enemy, GOOMBA_STOMP_SCORE)
       } else if (enemy instanceof Koopa) {
         enemy.stomp()
-        GameState.score += KOOPA_STOMP_SCORE
+        this.awardEnemyScore(enemy, KOOPA_STOMP_SCORE)
       }
-      this.events.emit('scoreChanged', GameState.score)
 
       // PH6: Sound — tech contract 4.10
       if (this.soundManager) {
@@ -611,6 +750,15 @@ export class GameScene extends Phaser.Scene {
     } else {
       p.takeDamage()
     }
+  }
+
+  // Each enemy scores once per level, otherwise dying would farm points
+  private awardEnemyScore(enemy: Goomba | Koopa, points: number): void {
+    if (this.scoredEnemies.has(enemy)) { return }
+    this.scoredEnemies.add(enemy)
+    GameState.score += points
+    this.showPopup(enemy.x, enemy.y, '+' + points)
+    this.events.emit('scoreChanged', GameState.score)
   }
 
   private handleEnemyEnemyOverlap(
@@ -631,8 +779,7 @@ export class GameScene extends Phaser.Scene {
 
     if (target instanceof Goomba && target.getState() === 'patrolling') {
       target.stomp()
-      GameState.score += KOOPA_SHELL_KILL_SCORE
-      this.events.emit('scoreChanged', GameState.score)
+      this.awardEnemyScore(target, KOOPA_SHELL_KILL_SCORE)
     } else if (target instanceof Koopa && target.getState() === 'patrolling') {
       target.forceIntoShell()
     }
@@ -728,20 +875,20 @@ export class GameScene extends Phaser.Scene {
     this.player.resetPlayer(respawnX, PLAYER_START_Y)
     this.player.activateSpawnProtection()
 
-    // Reset coins
-    this.coinObjects.forEach((coin) => { coin.resetCoin() })
-
-    // Reset per-level coin counter
-    GameState.levelCoinsCollected = 0
+    // Collected coins stay collected (score is kept, so respawning them would farm points)
 
     // Reset enemies
     this.enemyObjects.forEach((enemy) => { enemy.resetEnemy() })
 
-    // Destroy mushrooms
-    this.mushrooms.clear(true, true)
+    // Destroy power-ups and fireballs
+    this.killPowerUpTweens()
+    this.powerUps.clear(true, true)
+    this.fireballs.clear(true, true)
 
-    // Reset question blocks
-    this.questionBlockObjects.forEach((block) => { block.resetBlock() })
+    // Refill power-up blocks; used coin blocks stay empty
+    this.questionBlockObjects.forEach((block) => {
+      if (block.getContent() !== 'coin') { block.resetBlock() }
+    })
 
     // Camera follow
     this.cameras.main.startFollow(this.player, true)
@@ -760,6 +907,8 @@ export class GameScene extends Phaser.Scene {
     this.events.off('timerExpired', this.handleTimerExpired, this)
     this.events.off('blockCoinCollected', this.handleBlockCoinCollected, this)
     this.events.off('playerJumped', this.handlePlayerJumped, this)
+    this.events.off('pauseRequested', this.doPause, this)
+    this.events.off('playerFired', this.handlePlayerFired, this)
 
     // PH6: Stop music on scene shutdown — tech contract 6.2 step 8
     if (this.soundManager) {
@@ -770,7 +919,8 @@ export class GameScene extends Phaser.Scene {
     this.input.removeAllListeners()
     this.time.removeAllEvents()
     this.destroyLevelObjects()
-    this.physics.world.removeAllListeners()
+    // Phaser has already torn down the physics world by the time this runs
+    this.physics.world?.removeAllListeners()
     if (this.dpad) { this.dpad.destroy() }
   }
 }

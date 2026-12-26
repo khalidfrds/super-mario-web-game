@@ -13,7 +13,9 @@ import {
   TILE_SIZE,
   DIRECTION_LEFT,
   DIRECTION_RIGHT,
-  FULL_ALPHA
+  FULL_ALPHA,
+  KOOPA_SHELL_GRACE_MS,
+  KOOPA_SHELL_CONTACT_GRACE_MS
 } from '../data/gameConfig'
 
 export class Koopa extends Phaser.Physics.Arcade.Sprite {
@@ -21,6 +23,7 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
   private startX: number
   private startY: number
   private edgeCheckOffset: number = TILE_SIZE
+  private shellGraceTimer: number = 0
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'barnacle_move1')
@@ -43,9 +46,25 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
     return this.currentState
   }
 
-  update(_time: number, _delta: number): void {
+  // True right after a stomp or kick, while the player may still overlap the shell
+  isShellGraceActive(): boolean {
+    return this.shellGraceTimer > 0
+  }
+
+  // A running player can keep touching a kicked shell — do not hurt them until it is clear
+  keepKickGrace(): void {
+    if (this.currentState === 'shell_sliding') {
+      this.shellGraceTimer = Math.max(this.shellGraceTimer, KOOPA_SHELL_CONTACT_GRACE_MS)
+    }
+  }
+
+  update(_time: number, delta: number): void {
     if (!this.active) {
       return
+    }
+
+    if (this.shellGraceTimer > 0) {
+      this.shellGraceTimer -= delta
     }
 
     const body = this.body as Phaser.Physics.Arcade.Body
@@ -100,6 +119,7 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
   stomp(): void {
     if (this.currentState === 'patrolling') {
       this.currentState = 'in_shell'
+      this.shellGraceTimer = KOOPA_SHELL_GRACE_MS
       this.play('koopa_shell')
       this.setVelocityX(0)
 
@@ -112,6 +132,7 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
   kick(playerX: number): void {
     if (this.currentState === 'in_shell') {
       this.currentState = 'shell_sliding'
+      this.shellGraceTimer = KOOPA_SHELL_GRACE_MS
       // Kick in direction away from player
       const direction = playerX < this.x ? DIRECTION_RIGHT : DIRECTION_LEFT
       this.setVelocityX(direction * KOOPA_SPEED_SHELL)
@@ -130,8 +151,14 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
+  // Defeated by a fireball or star
+  defeat(): void {
+    this.disableBody(true, true)
+  }
+
   resetEnemy(): void {
     this.currentState = 'patrolling'
+    this.shellGraceTimer = 0
     this.setPosition(this.startX, this.startY)
     this.setVelocityX(-KOOPA_SPEED_PATROL)
     this.setActive(true).setVisible(true)
