@@ -387,8 +387,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   // STOMP BOUNCE: called from GameScene on enemy stomp
-  applyStompBounce(): void {
-    this.setVelocityY(STOMP_BOUNCE_VELOCITY)
+  applyStompBounce(velocity: number = STOMP_BOUNCE_VELOCITY): void {
+    this.setVelocityY(velocity)
     this.isJumping = true
   }
 

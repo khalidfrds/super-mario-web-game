@@ -344,7 +344,7 @@ export const L2_WIDTH = 8120
 
 // PH5 — Level 3 layout constants
 export const L3_ID = 3
-export const L3_WIDTH = 9660
+export const L3_WIDTH = 10920
 
 // Level blueprint data. Units are tiles; height 0 is the ground, height N is the top of a tile N rows up.
 // Design rules that keep levels beatable (jump is ~2.2 tiles high, ~2.8 long walking, ~4.2 running):
@@ -428,7 +428,7 @@ export const L2_FLAG_COL = 112
 export const L3_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
   { startCol: 0, count: 16 }, { startCol: 19, count: 12 }, { startCol: 37, count: 14 },
   { startCol: 54, count: 16 }, { startCol: 76, count: 4 }, { startCol: 86, count: 14 },
-  { startCol: 103, count: 12 }, { startCol: 117, count: 21 }
+  { startCol: 103, count: 12 }, { startCol: 117, count: 39 }
 ]
 export const L3_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
   { startCol: 5, heightAbove: 1, count: 3 }, { startCol: 6, heightAbove: 2, count: 1 },
@@ -459,15 +459,19 @@ export const L3_COIN_ROWS: readonly { startCol: number; height: number; count: n
   { startCol: 60, height: 2, count: 2 }, { startCol: 72, height: 1, count: 2 }, { startCol: 77, height: 0, count: 2 },
   { startCol: 82, height: 1, count: 2 }, { startCol: 87, height: 0, count: 1 }, { startCol: 92, height: 3, count: 4 },
   { startCol: 100, height: 1, count: 3 }, { startCol: 106, height: 2, count: 3 }, { startCol: 110, height: 3, count: 2 },
-  { startCol: 115, height: 1, count: 2 }, { startCol: 118, height: 0, count: 2 }
+  { startCol: 115, height: 1, count: 2 }, { startCol: 118, height: 0, count: 2 },
+  { startCol: 130, height: 0, count: 2 }, { startCol: 150, height: 0, count: 2 }
 ]
 export const L3_QBLOCK_DATA: readonly { col: number; content: string }[] = [
   { col: 3, content: 'mushroom' }, { col: 21, content: 'flower' }, { col: 48, content: 'coin' },
   { col: 57, content: 'star' }, { col: 67, content: 'coin' }, { col: 87, content: 'mushroom' },
-  { col: 105, content: 'flower' }, { col: 121, content: 'star' }
+  { col: 105, content: 'flower' }, { col: 121, content: 'star' },
+  { col: 132, content: 'mushroom' }, { col: 141, content: 'flower' }
 ]
 export const L3_CHECKPOINT_COL = 55
-export const L3_FLAG_COL = 134
+export const L3_FLAG_COL = 152
+// Castle boss arena, in columns
+export const L3_BOSS = { arenaCol: 134, spawnCol: 145, minCol: 136, maxCol: 147, gateCol: 149 }
 
 // Bonuses
 export const FLOWER_TEXTURE = 'itemFlower'
@@ -485,6 +489,45 @@ export const FIREBALL_LIFETIME_MS = 1600
 export const FIREBALL_MAX = 2
 export const BONUS_KILL_SCORE = 100
 export const DPAD_FIRE_COLOR = 0xff8c42
+
+// Boss
+export const BOSS_NAME = 'SLIME KING'
+export const BOSS_TEXTURE = 'bossKing'
+export const BOSS_ANGRY_TEXTURE = 'bossKingAngry'
+export const BOSS_ORB_TEXTURE = 'bossOrb'
+export const BOSS_BODY_W = 92
+export const BOSS_BODY_H = 80
+export const BOSS_HP = 8
+export const BOSS_STOMP_DAMAGE = 2
+export const BOSS_FIRE_DAMAGE = 1
+export const BOSS_STOMP_THRESHOLD = 24
+export const BOSS_STOMP_BOUNCE_VELOCITY = -420
+export const BOSS_WALK_SPEED = 65
+export const BOSS_FLEE_SPEED = 230
+export const BOSS_LEAP_VELOCITY = -500
+export const BOSS_LEAP_AIR_TIME_S = 1.25
+export const BOSS_LEAP_MAX_SPEED = 260
+export const BOSS_WALK_MS = 1900
+export const BOSS_WINDUP_MS = 550
+export const BOSS_SPIT_GAP_MS = 700
+export const BOSS_HURT_MS = 1100
+export const BOSS_ENRAGED_FACTOR = 1.4
+export const BOSS_WOBBLE_DEG = 4
+export const BOSS_WOBBLE_MS = 90
+export const BOSS_ORB_SPEED = 210
+export const BOSS_ORB_HEIGHT = 20
+export const BOSS_ORB_LIFETIME_MS = 4000
+export const BOSS_SCORE = 1000
+export const BOSS_GATE_TILES = 4
+export const BOSS_GATE_OPEN_MS = 900
+export const BOSS_DEATH_MS = 900
+export const BOSS_SHAKE_MS = 160
+export const BOSS_SHAKE_INTENSITY = 0.008
+export const BOSS_BAR_W = 220
+export const BOSS_BAR_H = 10
+export const BOSS_BAR_Y = 78
+export const BOSS_BAR_BG = 0x111111
+export const BOSS_BAR_FILL = 0xe74c3c
 
 // Floating score text
 export const POPUP_RISE = 40
@@ -560,17 +603,23 @@ export const AUDIO_KEY_COIN = 'coin'
 export const AUDIO_KEY_JUMP = 'jump'
 export const AUDIO_KEY_STOMP = 'stomp'
 export const AUDIO_KEY_DIE = 'die'
-export const AUDIO_KEY_MUSIC = 'music'
 
-// PH6 — Audio paths (relative to public/)
-export const AUDIO_PATH_COIN = 'assets/audio/coin.ogg'
-export const AUDIO_PATH_JUMP = 'assets/audio/jump.ogg'
-export const AUDIO_PATH_STOMP = 'assets/audio/stomp.ogg'
-export const AUDIO_PATH_DIE = 'assets/audio/die.ogg'
-export const AUDIO_PATH_MUSIC = 'assets/audio/music.ogg'
+// PH6 — Audio paths (relative to public/). The browser takes the first format it can play
+export const AUDIO_PATH_COIN = ['assets/audio/coin.ogg', 'assets/audio/coin.mp3']
+export const AUDIO_PATH_JUMP = ['assets/audio/jump.ogg', 'assets/audio/jump.mp3']
+export const AUDIO_PATH_STOMP = ['assets/audio/stomp.ogg', 'assets/audio/stomp.mp3']
+export const AUDIO_PATH_DIE = ['assets/audio/die.ogg', 'assets/audio/die.mp3']
 
 // PH6 — Music volume
-export const MUSIC_VOLUME = 0
+export const MUSIC_VOLUME = 0.35
+
+// Background tracks, rendered by tools/make_music.py
+export const MUSIC_TRACKS = ['music_grass', 'music_cave', 'music_castle', 'music_boss'] as const
+export const MUSIC_BOSS = 'music_boss'
+export const MUSIC_PATH_PREFIX = 'assets/audio/'
+export const MUSIC_STORAGE_KEY = 'musicEnabled'
+export const MUSIC_ON_TEXT = 'MUSIC: ON'
+export const MUSIC_OFF_TEXT = 'MUSIC: OFF'
 
 // PH6 — SoundManager registry key
 export const SOUND_MANAGER_KEY = 'soundManager'

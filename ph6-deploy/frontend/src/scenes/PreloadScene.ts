@@ -20,12 +20,12 @@ import {
   AUDIO_KEY_JUMP,
   AUDIO_KEY_STOMP,
   AUDIO_KEY_DIE,
-  AUDIO_KEY_MUSIC,
+  MUSIC_TRACKS,
+  MUSIC_PATH_PREFIX,
   AUDIO_PATH_COIN,
   AUDIO_PATH_JUMP,
   AUDIO_PATH_STOMP,
   AUDIO_PATH_DIE,
-  AUDIO_PATH_MUSIC,
   SOUND_MANAGER_KEY
 } from '../data/gameConfig'
 
@@ -91,7 +91,9 @@ export class PreloadScene extends Phaser.Scene {
     this.load.audio(AUDIO_KEY_JUMP, AUDIO_PATH_JUMP)
     this.load.audio(AUDIO_KEY_STOMP, AUDIO_PATH_STOMP)
     this.load.audio(AUDIO_KEY_DIE, AUDIO_PATH_DIE)
-    this.load.audio(AUDIO_KEY_MUSIC, AUDIO_PATH_MUSIC)
+    MUSIC_TRACKS.forEach((key) => {
+      this.load.audio(key, [MUSIC_PATH_PREFIX + key + '.ogg', MUSIC_PATH_PREFIX + key + '.mp3'])
+    })
   }
 
   create(): void {
