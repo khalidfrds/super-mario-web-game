@@ -40,8 +40,11 @@ export const MARIO_BIG_H = 44
 // Display sizes (visual — proportional to 70px tiles)
 export const MARIO_DISPLAY_SMALL_W = 30
 export const MARIO_DISPLAY_SMALL_H = 38
-export const MARIO_DISPLAY_BIG_W = 30
-export const MARIO_DISPLAY_BIG_H = 48
+export const MARIO_DISPLAY_BIG_W = 42
+export const MARIO_DISPLAY_BIG_H = 56
+// Size of the standing frame; every display size is relative to it
+export const PLAYER_FRAME_W = 66
+export const PLAYER_FRAME_H = 92
 
 // Enemies (used from PH3)
 export const GOOMBA_SPEED = 60
@@ -79,6 +82,8 @@ export const MUSHROOM_DISPLAY_H = 36
 // Timer and lives
 export const LEVEL_TIMER_START = 400
 export const LIVES_START = 3
+export const LIVES_MAX = 5
+export const COINS_PER_LIFE = 50
 
 // Virtual D-pad
 export const VIRTUAL_BTN_SIZE = 72
@@ -172,8 +177,8 @@ export const HUD_PADDING = 16
 export const HUD_DEPTH = 50
 export const HUD_HEART_SPACING = 32
 export const HUD_ICON_SIZE = 28
-export const HUD_HEARTS_X = 330
-export const HUD_COINS_X = 450
+export const HUD_HEARTS_X = 300
+export const HUD_COINS_X = 480
 export const HUD_COINS_ICON_OFFSET = 4
 export const HUD_PAUSE_BTN_SIZE = 40
 export const HUD_PAUSE_BTN_ALPHA = 0.35
@@ -224,7 +229,8 @@ export const BUMP_HEIGHT = 16
 export const BUMP_DURATION_MS = 150
 
 // PH4 — Mushroom emerge
-export const MUSHROOM_EMERGE_HEIGHT = 30
+// Half a block plus half an item: the item ends up standing on the block
+export const MUSHROOM_EMERGE_HEIGHT = 54
 export const MUSHROOM_EMERGE_DURATION_MS = 300
 
 // PH4 — Level 1 layout (platform sections)
@@ -373,8 +379,8 @@ export const L1_COIN_ROWS: readonly { startCol: number; height: number; count: n
   { startCol: 79, height: 0, count: 2 }
 ]
 export const L1_QBLOCK_DATA: readonly { col: number; content: string }[] = [
-  { col: 5, content: 'mushroom' }, { col: 26, content: 'coin' }, { col: 40, content: 'coin' },
-  { col: 58, content: 'mushroom' }, { col: 70, content: 'coin' }
+  { col: 5, content: 'mushroom' }, { col: 26, content: 'flower' }, { col: 40, content: 'coin' },
+  { col: 50, content: 'star' }, { col: 70, content: 'coin' }
 ]
 export const L1_CHECKPOINT_COL = 48
 export const L1_FLAG_COL = 88
@@ -412,9 +418,9 @@ export const L2_COIN_ROWS: readonly { startCol: number; height: number; count: n
   { startCol: 88, height: 2, count: 2 }, { startCol: 98, height: 1, count: 2 }, { startCol: 103, height: 0, count: 2 }
 ]
 export const L2_QBLOCK_DATA: readonly { col: number; content: string }[] = [
-  { col: 4, content: 'coin' }, { col: 18, content: 'mushroom' }, { col: 43, content: 'coin' },
-  { col: 56, content: 'mushroom' }, { col: 71, content: 'coin' }, { col: 78, content: 'mushroom' },
-  { col: 92, content: 'coin' }, { col: 105, content: 'coin' }
+  { col: 4, content: 'coin' }, { col: 18, content: 'mushroom' }, { col: 43, content: 'flower' },
+  { col: 56, content: 'star' }, { col: 71, content: 'mushroom' }, { col: 78, content: 'coin' },
+  { col: 92, content: 'coin' }, { col: 105, content: 'flower' }
 ]
 export const L2_CHECKPOINT_COL = 54
 export const L2_FLAG_COL = 112
@@ -456,22 +462,44 @@ export const L3_COIN_ROWS: readonly { startCol: number; height: number; count: n
   { startCol: 115, height: 1, count: 2 }, { startCol: 118, height: 0, count: 2 }
 ]
 export const L3_QBLOCK_DATA: readonly { col: number; content: string }[] = [
-  { col: 3, content: 'coin' }, { col: 21, content: 'mushroom' }, { col: 48, content: 'coin' },
-  { col: 57, content: 'mushroom' }, { col: 67, content: 'coin' }, { col: 87, content: 'mushroom' },
-  { col: 105, content: 'mushroom' }, { col: 121, content: 'coin' }
+  { col: 3, content: 'mushroom' }, { col: 21, content: 'flower' }, { col: 48, content: 'coin' },
+  { col: 57, content: 'star' }, { col: 67, content: 'coin' }, { col: 87, content: 'mushroom' },
+  { col: 105, content: 'flower' }, { col: 121, content: 'star' }
 ]
 export const L3_CHECKPOINT_COL = 55
 export const L3_FLAG_COL = 134
+
+// Bonuses
+export const FLOWER_TEXTURE = 'itemFlower'
+export const STAR_TEXTURE = 'itemStar'
+export const FIREBALL_TEXTURE = 'fireball'
+export const STAR_DURATION_MS = 8000
+export const STAR_ENDING_MS = 2000
+export const STAR_BOUNCE_VELOCITY = -330
+export const STAR_TINTS = [0xffe066, 0xff8fd0, 0x8fe3ff, 0xb6ff8f]
+export const STAR_TINT_CYCLE_MS = 80
+export const FIRE_TINT = 0xffa04d
+export const FIREBALL_SPEED = 380
+export const FIREBALL_BOUNCE_VELOCITY = -230
+export const FIREBALL_LIFETIME_MS = 1600
+export const FIREBALL_MAX = 2
+export const BONUS_KILL_SCORE = 100
+export const DPAD_FIRE_COLOR = 0xff8c42
+
+// Floating score text
+export const POPUP_RISE = 40
+export const POPUP_DURATION_MS = 700
+export const POPUP_FONT_SIZE = 16
 
 // Coin spin
 export const COIN_SPIN_MIN_SCALE = 0.15
 export const COIN_SPIN_DURATION_MS = 450
 
 // Controls hint at the start of level 1
-export const HINT_X = 250
+export const HINT_X = 300
 export const HINT_Y = 80
 export const HINT_FONT_SIZE = 16
-export const HINT_TEXT_DESKTOP = 'ARROWS: MOVE   SPACE: JUMP   SHIFT: RUN'
+export const HINT_TEXT_DESKTOP = 'ARROWS: MOVE   SPACE: JUMP   SHIFT: RUN   X: FIRE'
 export const HINT_TEXT_MOBILE = 'HOLD AN ARROW TO RUN'
 
 // Coins on platforms sit within reach of a standing player

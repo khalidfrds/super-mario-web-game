@@ -19,10 +19,14 @@ export interface CoinData {
   y: number
 }
 
+export type PowerUpKind = 'mushroom' | 'flower' | 'star'
+export type BlockContent = 'coin' | PowerUpKind
+export type PlayerPower = 'small' | 'big' | 'fire'
+
 export interface QuestionBlockData {
   x: number
   y: number
-  content: 'coin' | 'mushroom'
+  content: BlockContent
 }
 
 export interface MovingPlatformData {
@@ -68,7 +72,7 @@ export type KoopaState = 'patrolling' | 'in_shell' | 'shell_sliding'
 
 export type QuestionBlockState = 'active' | 'bumping' | 'empty'
 
-export type MushroomState = 'idle' | 'emerging' | 'moving' | 'collected'
+export type PowerUpState = 'idle' | 'emerging' | 'moving' | 'collected'
 
 export interface ScoreEntry {
   rank: number

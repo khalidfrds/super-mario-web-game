@@ -2,6 +2,7 @@
 // Loads ALL assets from Asset Manifest and creates animations
 
 import Phaser from 'phaser'
+import { createBonusTextures } from '../objects/bonusTextures'
 import { SoundManager } from '../audio/SoundManager'
 import {
   ANIM_IDLE_FRAMERATE,
@@ -168,6 +169,8 @@ export class PreloadScene extends Phaser.Scene {
       frames: [{ key: 'barnacleShell' }],
       frameRate: ANIM_KOOPA_SHELL_FRAMERATE
     })
+
+    createBonusTextures(this)
 
     // PH6: Create SoundManager after preload completion — tech contract 3.4 step 6
     const soundManager = new SoundManager(this)

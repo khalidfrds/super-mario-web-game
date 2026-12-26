@@ -1,7 +1,7 @@
 // src/data/levels.ts
 // Level configurations — PH5: three full levels
 
-import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData, MovingPlatformData } from '../types'
+import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData, MovingPlatformData, BlockContent } from '../types'
 import {
   SKY_COLOR,
   CAVE_COLOR,
@@ -155,7 +155,7 @@ function buildQuestionBlocks(
   return qblockData.map((qb) => ({
     x: qb.col * TILE_SIZE + TILE_HALF,
     y: GROUND_Y - TILE_SIZE * ROW_QBLOCK_HEIGHT + TILE_HALF,
-    content: qb.content as 'coin' | 'mushroom'
+    content: qb.content as BlockContent
   }))
 }
 

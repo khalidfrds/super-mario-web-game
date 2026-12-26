@@ -151,6 +151,11 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
+  // Defeated by a fireball or star
+  defeat(): void {
+    this.disableBody(true, true)
+  }
+
   resetEnemy(): void {
     this.currentState = 'patrolling'
     this.shellGraceTimer = 0

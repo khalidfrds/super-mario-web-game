@@ -2,7 +2,7 @@
 // ?-block: active → bumping → empty. StaticBody with bump tween.
 
 import Phaser from 'phaser'
-import { QuestionBlockState } from '../types'
+import { QuestionBlockState, BlockContent, PowerUpKind } from '../types'
 import {
   QUESTION_BLOCK_W,
   QUESTION_BLOCK_H,
@@ -18,22 +18,22 @@ import {
   MUSHROOM_EMERGE_DURATION_MS,
   MUSHROOM_SPEED
 } from '../data/gameConfig'
-import { Mushroom } from './Mushroom'
+import { PowerUp } from './PowerUp'
 
 export class QuestionBlock extends Phaser.Physics.Arcade.Sprite {
   private currentState: QuestionBlockState = 'active'
   private isBumping: boolean = false
-  private content: 'coin' | 'mushroom'
+  private content: BlockContent
   private startX: number
   private startY: number
-  private mushroomsGroup: Phaser.Physics.Arcade.Group | null = null
+  private powerUpsGroup: Phaser.Physics.Arcade.Group | null = null
   private gameScene: Phaser.Scene
 
   constructor(
     scene: Phaser.Scene,
     x: number,
     y: number,
-    content: 'coin' | 'mushroom'
+    content: BlockContent
   ) {
     super(scene, x, y, 'boxItem')
 
@@ -63,12 +63,12 @@ export class QuestionBlock extends Phaser.Physics.Arcade.Sprite {
     return this.isBumping
   }
 
-  getContent(): 'coin' | 'mushroom' {
+  getContent(): BlockContent {
     return this.content
   }
 
-  setMushroomsGroup(group: Phaser.Physics.Arcade.Group): void {
-    this.mushroomsGroup = group
+  setPowerUpsGroup(group: Phaser.Physics.Arcade.Group): void {
+    this.powerUpsGroup = group
   }
 
   // Called from GameScene collider callback
@@ -132,7 +132,7 @@ export class QuestionBlock extends Phaser.Physics.Arcade.Sprite {
     if (this.content === 'coin') {
       this.spawnCoin()
     } else {
-      this.spawnMushroom()
+      this.spawnPowerUp(this.content)
     }
   }
 
@@ -158,64 +158,66 @@ export class QuestionBlock extends Phaser.Physics.Arcade.Sprite {
     this.scene.events.emit('blockCoinCollected')
   }
 
-  // Tech contract 4.4: spawn mushroom
-  private spawnMushroom(): void {
-    if (!this.mushroomsGroup) {
+  // Tech contract 4.4: spawn power-up
+  private spawnPowerUp(kind: PowerUpKind): void {
+    if (!this.powerUpsGroup) {
       return
     }
 
-    // Step 2: create Mushroom in mushrooms group
-    const mushroom = new Mushroom(
+    // Step 2: create PowerUp in power-ups group
+    const item = new PowerUp(
       this.scene,
       this.x,
-      this.y
+      this.y,
+      kind
     )
-    this.mushroomsGroup.add(mushroom)
+    this.powerUpsGroup.add(item)
 
     // Step 3: initial state = idle
-    // (set in Mushroom constructor)
+    // (set in PowerUp constructor)
 
     // Step 4: setVisible(false)
-    mushroom.setVisible(false)
+    item.setVisible(false)
 
     // Step 5: disable body for idle state
-    const mBody = mushroom.body as Phaser.Physics.Arcade.Body
+    const mBody = item.body as Phaser.Physics.Arcade.Body
     mBody.enable = false
 
-    // Step 6-7: hitbox order (done in Mushroom constructor)
+    // Step 6-7: hitbox order (done in PowerUp constructor)
 
     // Step 8: place aligned to block top
-    mushroom.setPosition(this.x, this.y)
+    item.setPosition(this.x, this.y)
 
     // Step 9: zero horizontal velocity
-    mushroom.setVelocity(0, 0)
+    item.setVelocity(0, 0)
 
     // Step 10-15: trigger emerge sequence
     // Make visible
-    mushroom.setVisible(true)
+    item.setVisible(true)
 
     // Enable body
     mBody.enable = true
     mBody.setAllowGravity(false)
 
     // State = emerging
-    mushroom.setCurrentState('emerging')
+    item.setCurrentState('emerging')
 
     // Emerge tween: rise up from block
     this.scene.tweens.add({
-      targets: mushroom,
+      targets: item,
       y: this.y - MUSHROOM_EMERGE_HEIGHT,
       duration: MUSHROOM_EMERGE_DURATION_MS,
       ease: 'Quad.easeOut',
       onComplete: () => {
         // Tech contract 4.5: emerging → moving
-        mushroom.startMoving()
+        item.startMoving()
       }
     })
   }
 
   // Reset block to initial state for respawn
   resetBlock(): void {
+    this.scene.tweens.killTweensOf(this)
     this.currentState = 'active'
     this.isBumping = false
     this.setTexture('boxItem')

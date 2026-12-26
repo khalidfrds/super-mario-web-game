@@ -23,6 +23,7 @@ import {
   DPAD_ARROW_COLOR,
   FULL_ALPHA,
   LIVES_START,
+  LIVES_MAX,
   LEVEL_TIMER_START,
   TIMER_INTERVAL_MS,
   TIMER_DIGITS,
@@ -62,7 +63,7 @@ export class HUDScene extends Phaser.Scene {
     ).setScrollFactor(0).setDepth(HUD_DEPTH)
 
     // Lives — top center (read from GameState)
-    for (let i = 0; i < LIVES_START; i++) {
+    for (let i = 0; i < LIVES_MAX; i++) {
       const texture = i < GameState.lives ? 'hud_heartFull' : 'hud_heartEmpty'
       const heart = this.add.image(
         HUD_HEARTS_X + i * HUD_HEART_SPACING,
@@ -70,6 +71,7 @@ export class HUDScene extends Phaser.Scene {
         texture
       ).setScrollFactor(0).setDepth(HUD_DEPTH)
       heart.setScale(HUD_ICON_SIZE / heart.width)
+      heart.setVisible(i < Math.max(LIVES_START, GameState.lives))
       this.heartImages.push(heart)
     }
 
@@ -198,6 +200,8 @@ export class HUDScene extends Phaser.Scene {
       if (!this.heartImages[i] || !this.heartImages[i].active) {
         continue
       }
+      // Hearts beyond the starting three appear only while owned
+      this.heartImages[i].setVisible(i < Math.max(LIVES_START, lives))
       if (i < lives) {
         this.heartImages[i].setTexture('hud_heartFull')
       } else {
