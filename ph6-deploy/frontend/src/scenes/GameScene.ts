@@ -12,9 +12,12 @@ import { PowerUp } from '../objects/PowerUp'
 import { Fireball } from '../objects/Fireball'
 import { MovingPlatform } from '../objects/MovingPlatform'
 import { Backdrop } from '../objects/Backdrop'
+import { Boss } from '../objects/Boss'
+import { BossBar } from '../objects/BossBar'
 import { VirtualDpad } from '../objects/VirtualDpad'
 import { SoundManager } from '../audio/SoundManager'
 import { LEVELS } from '../data/levels'
+import { BossData } from '../types'
 import { GameState, resetGameState } from '../data/GameState'
 import {
   GAME_HEIGHT,
@@ -49,6 +52,21 @@ import {
   COINS_PER_LIFE,
   BONUS_KILL_SCORE,
   FIREBALL_MAX,
+  TILE_SIZE,
+  BOSS_ORB_TEXTURE,
+  BOSS_ORB_SPEED,
+  BOSS_ORB_HEIGHT,
+  BOSS_ORB_LIFETIME_MS,
+  BOSS_STOMP_DAMAGE,
+  BOSS_FIRE_DAMAGE,
+  BOSS_STOMP_THRESHOLD,
+  BOSS_STOMP_BOUNCE_VELOCITY,
+  BOSS_SCORE,
+  BOSS_GATE_TILES,
+  BOSS_GATE_OPEN_MS,
+  BOSS_DEATH_MS,
+  BOSS_SHAKE_MS,
+  BOSS_SHAKE_INTENSITY,
   POPUP_RISE,
   POPUP_DURATION_MS,
   POPUP_FONT_SIZE,
@@ -81,6 +99,12 @@ export class GameScene extends Phaser.Scene {
   private questionBlockObjects: QuestionBlock[] = []
   private powerUps!: Phaser.Physics.Arcade.Group
   private fireballs!: Phaser.Physics.Arcade.Group
+
+  // Castle boss — present only on levels that define one
+  private boss: Boss | null = null
+  private bossBar: BossBar | null = null
+  private bossGate: Phaser.Physics.Arcade.StaticGroup | null = null
+  private bossOrbs: Phaser.Physics.Arcade.Group | null = null
 
   // PH5: Checkpoint
   private checkpointActivated: boolean = false
@@ -249,6 +273,8 @@ export class GameScene extends Phaser.Scene {
     // Step 16: recreate flagpole
     this.createFlagpole(level.flagX)
 
+    this.createBoss(level.boss)
+
     // Step 17-18: register colliders and overlaps in correct order
     this.registerPhysics()
 
@@ -355,6 +381,8 @@ export class GameScene extends Phaser.Scene {
     // PH3: Shell-enemy
     this.physics.add.overlap(this.enemies, this.enemies, this.handleEnemyEnemyOverlap, undefined, this)
 
+    this.registerBossPhysics()
+
     // PH5 new overlaps — checkpoint and flagpole
     if (this.checkpointZone) {
       this.physics.add.overlap(this.player, this.checkpointZone, this.handleCheckpointActivate, undefined, this)
@@ -376,6 +404,8 @@ export class GameScene extends Phaser.Scene {
     this.events.off('playerJumped')
     this.events.off('pauseRequested')
     this.events.off('playerFired')
+    this.events.off('bossSpit')
+    this.events.off('bossLanded')
 
     this.events.on('playerDied', this.handlePlayerDeath, this)
     this.events.on('playerDamaged', this.handlePlayerDamaged, this)
@@ -384,6 +414,8 @@ export class GameScene extends Phaser.Scene {
     this.events.on('playerJumped', this.handlePlayerJumped, this)
     this.events.on('pauseRequested', this.doPause, this)
     this.events.on('playerFired', this.handlePlayerFired, this)
+    this.events.on('bossSpit', this.handleBossSpit, this)
+    this.events.on('bossLanded', this.shakeCamera, this)
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -394,6 +426,7 @@ export class GameScene extends Phaser.Scene {
     // Tweens outlive their targets and would crash on a destroyed body
     this.tweens.killTweensOf([...this.coinObjects, ...this.questionBlockObjects])
     this.killPowerUpTweens()
+    this.destroyBoss()
 
     this.platforms?.destroy(true)
     this.movingPlatforms.forEach((platform) => { platform.destroy() })
@@ -419,6 +452,115 @@ export class GameScene extends Phaser.Scene {
     // Destroy flagpole
     if (this.flagpoleSprite) { this.flagpoleSprite.destroy(); this.flagpoleSprite = null }
     if (this.flagpoleZone) { this.flagpoleZone.destroy(); this.flagpoleZone = null }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // CASTLE BOSS
+  // ══════════════════════════════════════════════════════════════════════
+
+  private createBoss(data: BossData | null): void {
+    if (!data) { return }
+    this.boss = new Boss(this, data)
+    this.bossBar = new BossBar(this)
+    this.bossOrbs = this.physics.add.group({ allowGravity: false })
+    this.bossGate = this.physics.add.staticGroup()
+    for (let row = 0; row < BOSS_GATE_TILES; row++) {
+      const y = GAME_HEIGHT - TILE_SIZE * (row + 1) - TILE_SIZE * CENTER_ORIGIN
+      this.bossGate.create(data.gateX, y, 'castleCenter')
+    }
+  }
+
+  private registerBossPhysics(): void {
+    if (!this.boss || !this.bossGate || !this.bossOrbs) { return }
+    this.physics.add.collider(this.boss, this.platforms)
+    this.physics.add.collider(this.player, this.bossGate)
+    this.physics.add.collider(this.fireballs, this.bossGate)
+    this.physics.add.overlap(this.player, this.boss, this.handlePlayerBossOverlap, undefined, this)
+    this.physics.add.overlap(this.player, this.bossOrbs, () => { this.player.takeDamage() })
+    // With a single sprite and a group, Phaser passes the sprite first
+    this.physics.add.overlap(this.boss, this.fireballs, (_boss, ball) => {
+      if (!this.boss?.isFighting()) { return }
+      ball.destroy()
+      this.hitBoss(BOSS_FIRE_DAMAGE)
+    })
+  }
+
+  private updateBoss(delta: number): void {
+    const data = LEVELS[GameState.currentLevelIndex].boss
+    if (!this.boss || !data) { return }
+
+    if (this.boss.getState() === 'idle' && this.player.x >= data.arenaX) {
+      this.boss.startFight()
+      // The arena entrance becomes the respawn point
+      this.checkpointActivated = true
+      this.checkpointX = data.arenaX
+    }
+    this.boss.updateBoss(delta, this.player.x)
+    this.bossBar?.update(this.boss.isFighting(), this.boss.getHp())
+  }
+
+  private handlePlayerBossOverlap(): void {
+    if (!this.boss?.isFighting() || this.isDying || this.isLevelCompleting) { return }
+    const pBody = this.player.body as Phaser.Physics.Arcade.Body
+    const bBody = this.boss.body as Phaser.Physics.Arcade.Body
+
+    if (pBody.velocity.y >= 0 && pBody.bottom <= bBody.top + BOSS_STOMP_THRESHOLD) {
+      this.player.applyStompBounce(BOSS_STOMP_BOUNCE_VELOCITY)
+      this.hitBoss(BOSS_STOMP_DAMAGE)
+    } else if (this.player.isStarActive()) {
+      this.hitBoss(BOSS_FIRE_DAMAGE)
+    } else if (this.boss.getState() !== 'hurt') {
+      this.player.takeDamage()
+    }
+  }
+
+  private hitBoss(damage: number): void {
+    if (!this.boss?.takeHit(damage, this.player.x)) { return }
+    this.soundManager?.playStomp()
+    this.shakeCamera()
+    if (this.boss.getState() === 'dead') { this.handleBossDefeated(this.boss) }
+  }
+
+  private handleBossDefeated(boss: Boss): void {
+    GameState.score += BOSS_SCORE
+    this.events.emit('scoreChanged', GameState.score)
+    this.showPopup(boss.x, boss.y, '+' + BOSS_SCORE)
+    this.bossOrbs?.clear(true, true)
+    this.tweens.add({
+      targets: boss, scaleY: 0, y: boss.y + boss.displayHeight * CENTER_ORIGIN, alpha: 0, duration: BOSS_DEATH_MS
+    })
+
+    // Open the way to the flag
+    const tiles = (this.bossGate?.getChildren() ?? []) as Phaser.Physics.Arcade.Sprite[]
+    tiles.forEach((tile) => { tile.disableBody(false, false) })
+    this.tweens.add({
+      targets: tiles, y: '+=' + TILE_SIZE * BOSS_GATE_TILES, alpha: 0, duration: BOSS_GATE_OPEN_MS
+    })
+  }
+
+  private handleBossSpit(x: number, groundY: number, direction: number): void {
+    if (!this.bossOrbs) { return }
+    const orb = this.bossOrbs.create(x, groundY - BOSS_ORB_HEIGHT, BOSS_ORB_TEXTURE) as Phaser.Physics.Arcade.Sprite
+    orb.setCircle(orb.width * CENTER_ORIGIN)
+    orb.setVelocityX(direction * BOSS_ORB_SPEED)
+    this.time.delayedCall(BOSS_ORB_LIFETIME_MS, () => { orb.destroy() })
+  }
+
+  private shakeCamera(): void {
+    this.cameras.main.shake(BOSS_SHAKE_MS, BOSS_SHAKE_INTENSITY)
+  }
+
+  private destroyBoss(): void {
+    if (this.boss) { this.tweens.killTweensOf(this.boss) }
+    if (this.bossGate?.children) { this.tweens.killTweensOf(this.bossGate.getChildren()) }
+    this.boss?.destroy()
+    this.bossBar?.destroy()
+    this.bossGate?.destroy(true)
+    this.bossOrbs?.destroy(true)
+    this.boss = null
+    this.bossBar = null
+    this.bossGate = null
+    this.bossOrbs = null
   }
 
   private killPowerUpTweens(): void {
@@ -463,6 +605,8 @@ export class GameScene extends Phaser.Scene {
     this.enemyObjects.forEach((enemy) => {
       if (enemy.active) { enemy.update(time, delta) }
     })
+
+    this.updateBoss(delta)
 
     // Update power-ups
     this.powerUps.getChildren().forEach((child) => {
@@ -877,6 +1021,9 @@ export class GameScene extends Phaser.Scene {
 
     // Collected coins stay collected (score is kept, so respawning them would farm points)
 
+    this.boss?.resetBoss()
+    this.bossOrbs?.clear(true, true)
+
     // Reset enemies
     this.enemyObjects.forEach((enemy) => { enemy.resetEnemy() })
 
@@ -909,6 +1056,8 @@ export class GameScene extends Phaser.Scene {
     this.events.off('playerJumped', this.handlePlayerJumped, this)
     this.events.off('pauseRequested', this.doPause, this)
     this.events.off('playerFired', this.handlePlayerFired, this)
+    this.events.off('bossSpit', this.handleBossSpit, this)
+    this.events.off('bossLanded', this.shakeCamera, this)
 
     // PH6: Stop music on scene shutdown — tech contract 6.2 step 8
     if (this.soundManager) {

@@ -1,7 +1,7 @@
 // src/data/levels.ts
 // Level configurations — PH5: three full levels
 
-import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData, MovingPlatformData, BlockContent } from '../types'
+import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData, MovingPlatformData, BlockContent, BossData } from '../types'
 import {
   SKY_COLOR,
   CAVE_COLOR,
@@ -45,7 +45,9 @@ import {
   L3_MOVING_PLATFORMS,
   L3_QBLOCK_DATA,
   L3_CHECKPOINT_COL,
-  L3_FLAG_COL
+  L3_FLAG_COL,
+  L3_BOSS,
+  BOSS_BODY_H
 } from './gameConfig'
 
 // Ground Y position: near the bottom of the game world
@@ -159,6 +161,19 @@ function buildQuestionBlocks(
   }))
 }
 
+// Helper: boss arena from columns
+function buildBoss(cols: typeof L3_BOSS): BossData {
+  const centerX = (col: number): number => col * TILE_SIZE + TILE_HALF
+  return {
+    x: centerX(cols.spawnCol),
+    y: GROUND_Y - BOSS_BODY_H,
+    minX: centerX(cols.minCol),
+    maxX: centerX(cols.maxCol),
+    arenaX: centerX(cols.arenaCol),
+    gateX: centerX(cols.gateCol)
+  }
+}
+
 export const LEVELS: LevelConfig[] = [
   // L1 — Grassland
   {
@@ -172,6 +187,7 @@ export const LEVELS: LevelConfig[] = [
     enemies: buildEnemies(L1_ENEMY_COLS),
     coins: buildCoins(L1_COIN_ROWS),
     questionBlocks: buildQuestionBlocks(L1_QBLOCK_DATA),
+    boss: null,
     checkpointX: L1_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L1_FLAG_COL * TILE_SIZE + TILE_HALF
   },
@@ -187,6 +203,7 @@ export const LEVELS: LevelConfig[] = [
     enemies: buildEnemies(L2_ENEMY_COLS),
     coins: buildCoins(L2_COIN_ROWS),
     questionBlocks: buildQuestionBlocks(L2_QBLOCK_DATA),
+    boss: null,
     checkpointX: L2_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L2_FLAG_COL * TILE_SIZE + TILE_HALF
   },
@@ -202,6 +219,7 @@ export const LEVELS: LevelConfig[] = [
     enemies: buildEnemies(L3_ENEMY_COLS),
     coins: buildCoins(L3_COIN_ROWS),
     questionBlocks: buildQuestionBlocks(L3_QBLOCK_DATA),
+    boss: buildBoss(L3_BOSS),
     checkpointX: L3_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L3_FLAG_COL * TILE_SIZE + TILE_HALF
   }

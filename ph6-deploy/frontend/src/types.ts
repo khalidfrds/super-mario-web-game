@@ -40,6 +40,18 @@ export interface MovingPlatformData {
   tileType: string
 }
 
+// World coordinates of the boss arena
+export interface BossData {
+  x: number
+  y: number
+  minX: number
+  maxX: number
+  arenaX: number
+  gateX: number
+}
+
+export type BossState = 'idle' | 'walk' | 'windup' | 'leap' | 'spit' | 'hurt' | 'dead'
+
 export type BackdropTheme = 'hills' | 'cave' | 'castle'
 
 export interface LevelConfig {
@@ -53,6 +65,7 @@ export interface LevelConfig {
   enemies: EnemyData[]
   coins: CoinData[]
   questionBlocks: QuestionBlockData[]
+  boss: BossData | null
   checkpointX: number
   flagX: number
 }
