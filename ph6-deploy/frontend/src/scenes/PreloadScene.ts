@@ -70,9 +70,6 @@ export class PreloadScene extends Phaser.Scene {
 
     // Objects
     this.load.image('coinGold', 'assets/sprites/coinGold.png')
-    this.load.image('coinGold_ul', 'assets/sprites/coinGold_ul.png')
-    this.load.image('coinGold_ur', 'assets/sprites/coinGold_ur.png')
-    this.load.image('coinGold_ll', 'assets/sprites/coinGold_ll.png')
     this.load.image('boxItem', 'assets/sprites/boxItem.png')
     this.load.image('boxEmpty', 'assets/sprites/boxEmpty.png')
     this.load.image('mushroomRed', 'assets/sprites/mushroomRed.png')
@@ -128,14 +125,11 @@ export class PreloadScene extends Phaser.Scene {
       frameRate: ANIM_DIE_FRAMERATE
     })
 
-    // PH2: Coin spinning animation (4 frames)
+    // PH2: Coin animation (single frame, the spin is a tween in Coin)
     this.anims.create({
       key: 'coin_spin',
       frames: [
-        { key: 'coinGold' },
-        { key: 'coinGold_ul' },
-        { key: 'coinGold_ur' },
-        { key: 'coinGold_ll' }
+        { key: 'coinGold' }
       ],
       frameRate: ANIM_COIN_FRAMERATE,
       repeat: ANIM_COIN_REPEAT

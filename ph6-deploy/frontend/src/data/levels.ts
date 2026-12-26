@@ -1,7 +1,7 @@
 // src/data/levels.ts
 // Level configurations — PH5: three full levels
 
-import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData } from '../types'
+import { LevelConfig, PlatformData, EnemyData, CoinData, QuestionBlockData, MovingPlatformData } from '../types'
 import {
   SKY_COLOR,
   CAVE_COLOR,
@@ -15,6 +15,9 @@ import {
   LEVEL_1_WIDTH,
   ROW_ABOVE_GROUND,
   ROW_QBLOCK_HEIGHT,
+  COIN_ABOVE_PLATFORM,
+  MOVING_PLATFORM_TILES,
+  MOVING_PLATFORM_THICKNESS,
   L2_ID,
   L2_WIDTH,
   L3_ID,
@@ -22,21 +25,24 @@ import {
   L1_GROUND_SECTIONS,
   L1_FLOAT_SECTIONS,
   L1_ENEMY_COLS,
-  L1_COIN_COLS,
+  L1_COIN_ROWS,
+  L1_MOVING_PLATFORMS,
   L1_QBLOCK_DATA,
   L1_CHECKPOINT_COL,
   L1_FLAG_COL,
   L2_GROUND_SECTIONS,
   L2_FLOAT_SECTIONS,
   L2_ENEMY_COLS,
-  L2_COIN_COLS,
+  L2_COIN_ROWS,
+  L2_MOVING_PLATFORMS,
   L2_QBLOCK_DATA,
   L2_CHECKPOINT_COL,
   L2_FLAG_COL,
   L3_GROUND_SECTIONS,
   L3_FLOAT_SECTIONS,
   L3_ENEMY_COLS,
-  L3_COIN_COLS,
+  L3_COIN_ROWS,
+  L3_MOVING_PLATFORMS,
   L3_QBLOCK_DATA,
   L3_CHECKPOINT_COL,
   L3_FLAG_COL
@@ -100,20 +106,45 @@ function buildPlatforms(
 
 // Helper: build enemies from blueprint
 function buildEnemies(
-  enemyCols: readonly { type: string; col: number }[]
+  enemyCols: readonly { type: string; col: number; height: number }[]
 ): EnemyData[] {
   return enemyCols.map((e) => ({
     type: e.type as 'goomba' | 'koopa',
     x: e.col * TILE_SIZE + TILE_HALF,
-    y: GROUND_Y - TILE_SIZE * ROW_ABOVE_GROUND
+    y: GROUND_Y - TILE_SIZE * (e.height + ROW_ABOVE_GROUND)
   }))
 }
 
-// Helper: build coins from blueprint
-function buildCoins(coinCols: readonly number[]): CoinData[] {
-  return coinCols.map((col) => ({
-    x: col * TILE_SIZE + TILE_HALF,
-    y: GROUND_Y - TILE_SIZE * ROW_ABOVE_GROUND
+// Helper: build coins from rows — ground coins need a hop, platform coins do not
+function buildCoins(
+  coinRows: readonly { startCol: number; height: number; count: number }[]
+): CoinData[] {
+  return coinRows.flatMap((row) => Array.from({ length: row.count }, (_, i) => ({
+    x: (row.startCol + i) * TILE_SIZE + TILE_HALF,
+    y: row.height === 0
+      ? GROUND_Y - TILE_SIZE * ROW_ABOVE_GROUND
+      : GROUND_Y - TILE_SIZE * row.height - COIN_ABOVE_PLATFORM
+  })))
+}
+
+// Helper: build moving platforms — fromCol/toCol are the leftmost column covered
+function buildMovingPlatforms(
+  rows: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[],
+  prefix: string
+): MovingPlatformData[] {
+  const width = MOVING_PLATFORM_TILES * TILE_SIZE
+  const centerX = (col: number): number => col * TILE_SIZE + width * CENTER_ORIGIN
+  const centerY = (height: number): number =>
+    GROUND_Y - TILE_SIZE * height + MOVING_PLATFORM_THICKNESS * CENTER_ORIGIN
+  return rows.map((row) => ({
+    fromX: centerX(row.fromCol),
+    fromY: centerY(row.fromHeight),
+    toX: centerX(row.toCol),
+    toY: centerY(row.toHeight),
+    width,
+    height: MOVING_PLATFORM_THICKNESS,
+    speed: row.speed,
+    tileType: prefix + 'Mid'
   }))
 }
 
@@ -134,11 +165,12 @@ export const LEVELS: LevelConfig[] = [
     id: LEVEL_1_ID,
     name: 'Grassland',
     bgColor: SKY_COLOR,
-    bgAsset: 'backgroundForest',
+    backdrop: 'hills',
     width: LEVEL_1_WIDTH,
     platforms: buildPlatforms(L1_GROUND_SECTIONS, L1_FLOAT_SECTIONS, 'grass'),
+    movingPlatforms: buildMovingPlatforms(L1_MOVING_PLATFORMS, 'grass'),
     enemies: buildEnemies(L1_ENEMY_COLS),
-    coins: buildCoins(L1_COIN_COLS),
+    coins: buildCoins(L1_COIN_ROWS),
     questionBlocks: buildQuestionBlocks(L1_QBLOCK_DATA),
     checkpointX: L1_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L1_FLAG_COL * TILE_SIZE + TILE_HALF
@@ -148,11 +180,12 @@ export const LEVELS: LevelConfig[] = [
     id: L2_ID,
     name: 'Underground',
     bgColor: CAVE_COLOR,
-    bgAsset: null,
+    backdrop: 'cave',
     width: L2_WIDTH,
     platforms: buildPlatforms(L2_GROUND_SECTIONS, L2_FLOAT_SECTIONS, 'stone'),
+    movingPlatforms: buildMovingPlatforms(L2_MOVING_PLATFORMS, 'stone'),
     enemies: buildEnemies(L2_ENEMY_COLS),
-    coins: buildCoins(L2_COIN_COLS),
+    coins: buildCoins(L2_COIN_ROWS),
     questionBlocks: buildQuestionBlocks(L2_QBLOCK_DATA),
     checkpointX: L2_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L2_FLAG_COL * TILE_SIZE + TILE_HALF
@@ -162,11 +195,12 @@ export const LEVELS: LevelConfig[] = [
     id: L3_ID,
     name: 'Castle',
     bgColor: CASTLE_COLOR,
-    bgAsset: null,
+    backdrop: 'castle',
     width: L3_WIDTH,
     platforms: buildPlatforms(L3_GROUND_SECTIONS, L3_FLOAT_SECTIONS, 'castle'),
+    movingPlatforms: buildMovingPlatforms(L3_MOVING_PLATFORMS, 'castle'),
     enemies: buildEnemies(L3_ENEMY_COLS),
-    coins: buildCoins(L3_COIN_COLS),
+    coins: buildCoins(L3_COIN_ROWS),
     questionBlocks: buildQuestionBlocks(L3_QBLOCK_DATA),
     checkpointX: L3_CHECKPOINT_COL * TILE_SIZE + TILE_HALF,
     flagX: L3_FLAG_COL * TILE_SIZE + TILE_HALF

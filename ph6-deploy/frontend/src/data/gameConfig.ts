@@ -229,7 +229,7 @@ export const MUSHROOM_EMERGE_DURATION_MS = 300
 
 // PH4 — Level 1 layout (platform sections)
 export const LEVEL_1_ID              = 1
-export const LEVEL_1_WIDTH           = 6400
+export const LEVEL_1_WIDTH           = 6440
 export const SINGLE_TILE             = 1
 export const TILE_LAST_OFFSET        = 1
 export const TILE_GROUND_SEC1_X      = 0
@@ -334,109 +334,186 @@ export const SCENE_BUTTON_DELAY_MS = 500
 
 // PH5 — Level 2 layout constants
 export const L2_ID = 2
-export const L2_WIDTH = 8000
+export const L2_WIDTH = 8120
 
 // PH5 — Level 3 layout constants
 export const L3_ID = 3
-export const L3_WIDTH = 9600
+export const L3_WIDTH = 9660
 
-// PH5 — Level blueprint data (all numbers live here per constitution 4.1)
-// Named-object format for type-safe field access (no numeric index literals)
+// Level blueprint data. Units are tiles; height 0 is the ground, height N is the top of a tile N rows up.
+// Design rules that keep levels beatable (jump is ~2.2 tiles high, ~2.8 long walking, ~4.2 running):
+//  - keep 2 columns before a gap, the gap itself and 1 column after it free of floating tiles
+//  - each step up is at most 2 rows
+//  - level 1 has no gap wider than 2 tiles, so it can be finished without running
+//  - gaps wider than 3 tiles need a moving platform
 
-// GroundSection: { startCol, count }
 export const L1_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
-  { startCol: 0,  count: 12 }, { startCol: 14, count: 8  }, { startCol: 24, count: 10 },
-  { startCol: 36, count: 6  }, { startCol: 44, count: 8  }, { startCol: 54, count: 6  },
-  { startCol: 62, count: 8  }, { startCol: 72, count: 6  }, { startCol: 80, count: 12 }
+  { startCol: 0, count: 14 }, { startCol: 16, count: 14 }, { startCol: 32, count: 13 },
+  { startCol: 47, count: 14 }, { startCol: 63, count: 13 }, { startCol: 78, count: 14 }
 ]
-// FloatSection: { startCol, heightAbove, count }
 export const L1_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
-  { startCol: 10, heightAbove: 3, count: 3 }, { startCol: 20, heightAbove: 2, count: 4 },
-  { startCol: 34, heightAbove: 3, count: 2 }, { startCol: 40, heightAbove: 2, count: 3 },
-  { startCol: 50, heightAbove: 3, count: 3 }, { startCol: 60, heightAbove: 2, count: 2 },
-  { startCol: 68, heightAbove: 3, count: 3 }, { startCol: 78, heightAbove: 2, count: 2 }
+  { startCol: 7, heightAbove: 1, count: 1 }, { startCol: 8, heightAbove: 2, count: 2 },
+  { startCol: 18, heightAbove: 1, count: 1 }, { startCol: 19, heightAbove: 2, count: 2 },
+  { startCol: 22, heightAbove: 3, count: 3 }, { startCol: 35, heightAbove: 2, count: 4 },
+  { startCol: 51, heightAbove: 1, count: 1 }, { startCol: 52, heightAbove: 2, count: 2 },
+  { startCol: 55, heightAbove: 3, count: 3 }, { startCol: 66, heightAbove: 2, count: 3 },
+  { startCol: 83, heightAbove: 1, count: 3 }, { startCol: 84, heightAbove: 2, count: 2 },
+  { startCol: 85, heightAbove: 3, count: 1 }
 ]
-// EnemyEntry: { type, col }
-export const L1_ENEMY_COLS: readonly { type: string; col: number }[] = [
-  { type: 'goomba', col: 6  }, { type: 'goomba', col: 17 },
-  { type: 'goomba', col: 27 }, { type: 'goomba', col: 65 }
+export const L1_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = []
+export const L1_ENEMY_COLS: readonly { type: string; col: number; height: number }[] = [
+  { type: 'goomba', col: 12, height: 0 }, { type: 'goomba', col: 26, height: 0 }, { type: 'goomba', col: 36, height: 0 },
+  { type: 'goomba', col: 56, height: 0 }, { type: 'goomba', col: 71, height: 0 }, { type: 'goomba', col: 80, height: 0 }
 ]
-export const L1_COIN_COLS: readonly number[] = [
-  3, 4, 5, 8, 9, 15, 16, 17, 25, 26,
-  27, 28, 37, 38, 45, 55, 56, 63, 73, 74
+export const L1_COIN_ROWS: readonly { startCol: number; height: number; count: number }[] = [
+  { startCol: 3, height: 0, count: 2 }, { startCol: 8, height: 2, count: 2 }, { startCol: 14, height: 1, count: 2 },
+  { startCol: 17, height: 0, count: 1 }, { startCol: 22, height: 3, count: 3 }, { startCol: 33, height: 0, count: 2 },
+  { startCol: 35, height: 2, count: 4 }, { startCol: 45, height: 1, count: 2 }, { startCol: 55, height: 3, count: 3 },
+  { startCol: 64, height: 0, count: 2 }, { startCol: 66, height: 2, count: 3 }, { startCol: 76, height: 1, count: 2 },
+  { startCol: 79, height: 0, count: 2 }
 ]
-// QBlockEntry: { col, content }
 export const L1_QBLOCK_DATA: readonly { col: number; content: string }[] = [
-  { col: 7,  content: 'coin'     }, { col: 16, content: 'mushroom' },
-  { col: 26, content: 'coin'     }, { col: 46, content: 'coin'     },
-  { col: 64, content: 'mushroom' }
+  { col: 5, content: 'mushroom' }, { col: 26, content: 'coin' }, { col: 40, content: 'coin' },
+  { col: 58, content: 'mushroom' }, { col: 70, content: 'coin' }
 ]
-export const L1_CHECKPOINT_COL = 44
+export const L1_CHECKPOINT_COL = 48
 export const L1_FLAG_COL = 88
 
 export const L2_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
-  { startCol: 0,   count: 14 }, { startCol: 16,  count: 10 }, { startCol: 28,  count: 8  },
-  { startCol: 38,  count: 12 }, { startCol: 52,  count: 6  }, { startCol: 60,  count: 10 },
-  { startCol: 72,  count: 8  }, { startCol: 82,  count: 10 }, { startCol: 94,  count: 6  },
+  { startCol: 0, count: 14 }, { startCol: 16, count: 14 }, { startCol: 33, count: 14 },
+  { startCol: 53, count: 14 }, { startCol: 69, count: 12 }, { startCol: 84, count: 12 },
   { startCol: 102, count: 14 }
 ]
 export const L2_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
-  { startCol: 12,  heightAbove: 3, count: 3 }, { startCol: 24,  heightAbove: 2, count: 4 },
-  { startCol: 36,  heightAbove: 3, count: 2 }, { startCol: 48,  heightAbove: 2, count: 3 },
-  { startCol: 58,  heightAbove: 3, count: 3 }, { startCol: 68,  heightAbove: 2, count: 2 },
-  { startCol: 80,  heightAbove: 3, count: 3 }, { startCol: 90,  heightAbove: 2, count: 4 },
-  { startCol: 100, heightAbove: 3, count: 2 }
+  { startCol: 6, heightAbove: 1, count: 1 }, { startCol: 7, heightAbove: 2, count: 2 },
+  { startCol: 10, heightAbove: 3, count: 2 }, { startCol: 20, heightAbove: 2, count: 4 },
+  { startCol: 25, heightAbove: 3, count: 2 }, { startCol: 36, heightAbove: 1, count: 3 },
+  { startCol: 57, heightAbove: 1, count: 1 }, { startCol: 58, heightAbove: 2, count: 1 },
+  { startCol: 59, heightAbove: 3, count: 4 }, { startCol: 73, heightAbove: 2, count: 4 },
+  { startCol: 87, heightAbove: 1, count: 4 }, { startCol: 88, heightAbove: 2, count: 2 },
+  { startCol: 107, heightAbove: 1, count: 3 }, { startCol: 108, heightAbove: 2, count: 2 },
+  { startCol: 109, heightAbove: 3, count: 1 }
 ]
-export const L2_ENEMY_COLS: readonly { type: string; col: number }[] = [
-  { type: 'goomba', col: 8  }, { type: 'goomba', col: 30 }, { type: 'goomba', col: 63 },
-  { type: 'koopa',  col: 18 }, { type: 'koopa',  col: 42 }, { type: 'koopa',  col: 85 }
+export const L2_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = [
+  { fromCol: 47, fromHeight: 0, toCol: 51, toHeight: 0, speed: 70 },
+  { fromCol: 96, fromHeight: 0, toCol: 100, toHeight: 0, speed: 85 }
 ]
-export const L2_COIN_COLS: readonly number[] = [
-  3, 4, 5, 6, 7, 17, 18, 19, 20, 29,
-  30, 31, 39, 40, 41, 53, 54, 61, 62, 63,
-  64, 73, 74, 75, 83, 84, 95, 96, 103, 104
+export const L2_ENEMY_COLS: readonly { type: string; col: number; height: number }[] = [
+  { type: 'goomba', col: 10, height: 0 }, { type: 'koopa', col: 26, height: 0 }, { type: 'koopa', col: 42, height: 0 },
+  { type: 'goomba', col: 63, height: 0 }, { type: 'goomba', col: 61, height: 3 }, { type: 'koopa', col: 75, height: 0 },
+  { type: 'goomba', col: 92, height: 0 }, { type: 'goomba', col: 105, height: 0 }
+]
+export const L2_COIN_ROWS: readonly { startCol: number; height: number; count: number }[] = [
+  { startCol: 2, height: 0, count: 2 }, { startCol: 7, height: 2, count: 2 }, { startCol: 10, height: 3, count: 2 },
+  { startCol: 14, height: 1, count: 2 }, { startCol: 17, height: 0, count: 1 }, { startCol: 20, height: 2, count: 4 },
+  { startCol: 25, height: 3, count: 2 }, { startCol: 30, height: 1, count: 3 }, { startCol: 34, height: 0, count: 2 },
+  { startCol: 49, height: 1, count: 2 }, { startCol: 59, height: 3, count: 4 }, { startCol: 67, height: 1, count: 2 },
+  { startCol: 70, height: 0, count: 1 }, { startCol: 73, height: 2, count: 4 }, { startCol: 85, height: 0, count: 1 },
+  { startCol: 88, height: 2, count: 2 }, { startCol: 98, height: 1, count: 2 }, { startCol: 103, height: 0, count: 2 }
 ]
 export const L2_QBLOCK_DATA: readonly { col: number; content: string }[] = [
-  { col: 6,  content: 'coin'     }, { col: 19, content: 'mushroom' },
-  { col: 40, content: 'coin'     }, { col: 62, content: 'coin'     },
-  { col: 74, content: 'mushroom' }, { col: 95, content: 'coin'     }
+  { col: 4, content: 'coin' }, { col: 18, content: 'mushroom' }, { col: 43, content: 'coin' },
+  { col: 56, content: 'mushroom' }, { col: 71, content: 'coin' }, { col: 78, content: 'mushroom' },
+  { col: 92, content: 'coin' }, { col: 105, content: 'coin' }
 ]
-export const L2_CHECKPOINT_COL = 52
+export const L2_CHECKPOINT_COL = 54
 export const L2_FLAG_COL = 112
 
 export const L3_GROUND_SECTIONS: readonly { startCol: number; count: number }[] = [
-  { startCol: 0,   count: 16 }, { startCol: 18,  count: 8  }, { startCol: 28,  count: 12 },
-  { startCol: 42,  count: 6  }, { startCol: 50,  count: 10 }, { startCol: 62,  count: 8  },
-  { startCol: 72,  count: 6  }, { startCol: 80,  count: 12 }, { startCol: 94,  count: 8  },
-  { startCol: 104, count: 10 }, { startCol: 116, count: 6  }, { startCol: 124, count: 14 }
+  { startCol: 0, count: 16 }, { startCol: 19, count: 12 }, { startCol: 37, count: 14 },
+  { startCol: 54, count: 16 }, { startCol: 76, count: 4 }, { startCol: 86, count: 14 },
+  { startCol: 103, count: 12 }, { startCol: 117, count: 21 }
 ]
 export const L3_FLOAT_SECTIONS: readonly { startCol: number; heightAbove: number; count: number }[] = [
-  { startCol: 14,  heightAbove: 3, count: 3 }, { startCol: 24,  heightAbove: 2, count: 4 },
-  { startCol: 38,  heightAbove: 3, count: 2 }, { startCol: 48,  heightAbove: 2, count: 3 },
-  { startCol: 58,  heightAbove: 3, count: 3 }, { startCol: 70,  heightAbove: 2, count: 2 },
-  { startCol: 78,  heightAbove: 3, count: 3 }, { startCol: 90,  heightAbove: 2, count: 4 },
-  { startCol: 102, heightAbove: 3, count: 2 }, { startCol: 112, heightAbove: 2, count: 3 },
-  { startCol: 122, heightAbove: 3, count: 2 }
+  { startCol: 5, heightAbove: 1, count: 3 }, { startCol: 6, heightAbove: 2, count: 1 },
+  { startCol: 9, heightAbove: 3, count: 3 }, { startCol: 23, heightAbove: 2, count: 4 },
+  { startCol: 40, heightAbove: 1, count: 1 }, { startCol: 41, heightAbove: 2, count: 2 },
+  { startCol: 44, heightAbove: 3, count: 3 }, { startCol: 58, heightAbove: 1, count: 6 },
+  { startCol: 60, heightAbove: 2, count: 2 }, { startCol: 92, heightAbove: 3, count: 4 },
+  { startCol: 106, heightAbove: 2, count: 3 }, { startCol: 110, heightAbove: 3, count: 2 },
+  { startCol: 126, heightAbove: 1, count: 4 }, { startCol: 127, heightAbove: 2, count: 3 },
+  { startCol: 128, heightAbove: 3, count: 2 }
 ]
-export const L3_ENEMY_COLS: readonly { type: string; col: number }[] = [
-  { type: 'goomba', col: 10  }, { type: 'goomba', col: 32  },
-  { type: 'goomba', col: 65  }, { type: 'goomba', col: 95  },
-  { type: 'koopa',  col: 20  }, { type: 'koopa',  col: 44  },
-  { type: 'koopa',  col: 82  }, { type: 'koopa',  col: 108 }
+export const L3_MOVING_PLATFORMS: readonly { fromCol: number; fromHeight: number; toCol: number; toHeight: number; speed: number }[] = [
+  { fromCol: 31, fromHeight: 0, toCol: 35, toHeight: 0, speed: 80 },
+  { fromCol: 70, fromHeight: 0, toCol: 74, toHeight: 0, speed: 80 },
+  { fromCol: 80, fromHeight: 0, toCol: 84, toHeight: 0, speed: 100 },
+  { fromCol: 89, fromHeight: 0, toCol: 89, toHeight: 3, speed: 60 }
 ]
-export const L3_COIN_COLS: readonly number[] = [
-  3, 4, 5, 6, 7, 19, 20, 21, 30, 31,
-  32, 43, 44, 51, 52, 63, 64, 81, 82, 95,
-  96, 105, 106, 125, 126
+export const L3_ENEMY_COLS: readonly { type: string; col: number; height: number }[] = [
+  { type: 'goomba', col: 11, height: 0 }, { type: 'goomba', col: 25, height: 0 }, { type: 'koopa', col: 28, height: 0 },
+  { type: 'koopa', col: 47, height: 0 }, { type: 'goomba', col: 65, height: 0 }, { type: 'goomba', col: 94, height: 3 },
+  { type: 'koopa', col: 96, height: 0 }, { type: 'goomba', col: 107, height: 0 }, { type: 'koopa', col: 112, height: 0 },
+  { type: 'goomba', col: 120, height: 0 }, { type: 'koopa', col: 123, height: 0 }
+]
+export const L3_COIN_ROWS: readonly { startCol: number; height: number; count: number }[] = [
+  { startCol: 9, height: 3, count: 3 }, { startCol: 16, height: 1, count: 3 }, { startCol: 20, height: 0, count: 1 },
+  { startCol: 23, height: 2, count: 4 }, { startCol: 33, height: 1, count: 2 }, { startCol: 38, height: 0, count: 2 },
+  { startCol: 41, height: 2, count: 2 }, { startCol: 44, height: 3, count: 3 }, { startCol: 51, height: 1, count: 3 },
+  { startCol: 60, height: 2, count: 2 }, { startCol: 72, height: 1, count: 2 }, { startCol: 77, height: 0, count: 2 },
+  { startCol: 82, height: 1, count: 2 }, { startCol: 87, height: 0, count: 1 }, { startCol: 92, height: 3, count: 4 },
+  { startCol: 100, height: 1, count: 3 }, { startCol: 106, height: 2, count: 3 }, { startCol: 110, height: 3, count: 2 },
+  { startCol: 115, height: 1, count: 2 }, { startCol: 118, height: 0, count: 2 }
 ]
 export const L3_QBLOCK_DATA: readonly { col: number; content: string }[] = [
-  { col: 5,   content: 'coin'     }, { col: 20,  content: 'mushroom' },
-  { col: 31,  content: 'coin'     }, { col: 52,  content: 'mushroom' },
-  { col: 64,  content: 'coin'     }, { col: 96,  content: 'coin'     },
-  { col: 106, content: 'mushroom' }
+  { col: 3, content: 'coin' }, { col: 21, content: 'mushroom' }, { col: 48, content: 'coin' },
+  { col: 57, content: 'mushroom' }, { col: 67, content: 'coin' }, { col: 87, content: 'mushroom' },
+  { col: 105, content: 'mushroom' }, { col: 121, content: 'coin' }
 ]
-export const L3_CHECKPOINT_COL = 62
+export const L3_CHECKPOINT_COL = 55
 export const L3_FLAG_COL = 134
+
+// Coin spin
+export const COIN_SPIN_MIN_SCALE = 0.15
+export const COIN_SPIN_DURATION_MS = 450
+
+// Controls hint at the start of level 1
+export const HINT_X = 250
+export const HINT_Y = 80
+export const HINT_FONT_SIZE = 16
+export const HINT_TEXT_DESKTOP = 'ARROWS: MOVE   SPACE: JUMP   SHIFT: RUN'
+export const HINT_TEXT_MOBILE = 'HOLD AN ARROW TO RUN'
+
+// Coins on platforms sit within reach of a standing player
+export const COIN_ABOVE_PLATFORM = 35
+
+// Moving platforms
+export const MOVING_PLATFORM_TILES = 2
+export const MOVING_PLATFORM_THICKNESS = 26
+
+// Parallax backdrop
+export const BACKDROP_TILE_W = 1024
+export const BACKDROP_DEPTH = -10
+export const BACKDROP_FAR_FACTOR = 0.15
+export const BACKDROP_NEAR_FACTOR = 0.35
+export const BACKDROP_BATTLEMENT = 14
+export const BACKDROP_COLORS = {
+  cloud: 0x9dbefd,
+  hills: { far: 0x5488e8, near: 0x4a9a8c },
+  cave: { far: 0x23233c, near: 0x2c2c4a },
+  castle: { far: 0x3a2217, near: 0x482b1d }
+}
+export const BACKDROP_CLOUDS = [
+  { x: 130, y: 110, r: 26 }, { x: 430, y: 75, r: 20 }, { x: 760, y: 130, r: 30 }
+]
+export const BACKDROP_HILLS_FAR = [
+  { x: 200, top: 190, r: 190 }, { x: 560, top: 150, r: 170 }, { x: 830, top: 210, r: 190 }
+]
+export const BACKDROP_HILLS_NEAR = [
+  { x: 150, top: 120, r: 140 }, { x: 420, top: 145, r: 160 }, { x: 860, top: 130, r: 150 }
+]
+export const BACKDROP_SPIKES_FAR = [
+  { x: 90, w: 60, h: 170 }, { x: 330, w: 80, h: 140 }, { x: 600, w: 60, h: 185 }, { x: 880, w: 90, h: 150 }
+]
+export const BACKDROP_SPIKES_NEAR = [
+  { x: 200, w: 45, h: 110 }, { x: 480, w: 60, h: 130 }, { x: 760, w: 45, h: 105 }
+]
+export const BACKDROP_TOWERS_FAR = [
+  { x: 60, w: 112, h: 250 }, { x: 380, w: 84, h: 290 }, { x: 700, w: 140, h: 230 }
+]
+export const BACKDROP_TOWERS_NEAR = [
+  { x: 200, w: 140, h: 160 }, { x: 540, w: 112, h: 190 }, { x: 860, w: 84, h: 150 }
+]
 
 // PH5 — Scene layout divisors
 export const PAUSE_OVERLAY_ALPHA              = 0.8

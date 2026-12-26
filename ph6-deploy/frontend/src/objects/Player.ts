@@ -32,6 +32,7 @@ import {
   INVINCIBILITY_BLINK_CYCLE,
   INVINCIBILITY_ALPHA_DIM,
   FULL_ALPHA,
+  CENTER_ORIGIN,
   BLINK_PHASE_MODULO
 } from '../data/gameConfig'
 
@@ -89,6 +90,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     body.setCollideWorldBounds(false)
     body.setMaxVelocity(PLAYER_RUN_SPEED, PLAYER_MAX_FALL_SPEED)
 
+    // Animation frames differ in size, which would shift the hitbox off the ground
+    this.on(Phaser.Animations.Events.ANIMATION_START, this.alignBody, this)
+    this.on(Phaser.Animations.Events.ANIMATION_UPDATE, this.alignBody, this)
+
     // Setup keyboard input
     if (scene.input.keyboard) {
       this.keyLeft = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT)
@@ -103,6 +108,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // Start in idle state
     this.play('mario_idle')
+  }
+
+  // Keep the hitbox centred on the sprite position whatever the current frame size is
+  private alignBody(): void {
+    const body = this.body as Phaser.Physics.Arcade.Body
+    body.setOffset(
+      this.displayOriginX - body.sourceWidth * CENTER_ORIGIN,
+      this.displayOriginY - body.sourceHeight * CENTER_ORIGIN
+    )
   }
 
   // Called by VirtualDpad to update touch state
@@ -125,12 +139,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     const body = this.body as Phaser.Physics.Arcade.Body
-    const onGround = body.blocked.down
+    // touching.down covers moving platforms, which are not static bodies
+    const onGround = body.blocked.down || body.touching.down
 
     // Check if fell below the world boundary
     if (this.y > this.scene.physics.world.bounds.height + DEATH_BOUNDARY_OFFSET) {
       this.die()
       return
+    }
+
+    // Left edge of the level is a wall, not a pit
+    if (this.x < MARIO_DISPLAY_SMALL_W) {
+      this.x = MARIO_DISPLAY_SMALL_W
     }
 
     // Read input

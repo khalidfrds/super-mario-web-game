@@ -9,6 +9,8 @@ import { Goomba } from '../objects/Goomba'
 import { Koopa } from '../objects/Koopa'
 import { QuestionBlock } from '../objects/QuestionBlock'
 import { Mushroom } from '../objects/Mushroom'
+import { MovingPlatform } from '../objects/MovingPlatform'
+import { Backdrop } from '../objects/Backdrop'
 import { VirtualDpad } from '../objects/VirtualDpad'
 import { SoundManager } from '../audio/SoundManager'
 import { LEVELS } from '../data/levels'
@@ -42,6 +44,13 @@ import {
   BLINK_PHASE_MODULO,
   CHECKPOINT_ZONE_WIDTH_MULTIPLIER,
   NEXT_LEVEL_OFFSET,
+  HINT_X,
+  HINT_Y,
+  HINT_FONT_SIZE,
+  HINT_TEXT_DESKTOP,
+  HINT_TEXT_MOBILE,
+  UI_TEXT_COLOR,
+  CENTER_ORIGIN,
   SOUND_MANAGER_KEY
 } from '../data/gameConfig'
 
@@ -53,6 +62,9 @@ export class GameScene extends Phaser.Scene {
 
   // Level runtime groups — destroyed and recreated per loadLevel()
   private platforms!: Phaser.Physics.Arcade.StaticGroup
+  private movingPlatforms: MovingPlatform[] = []
+  private backdrop: Backdrop | null = null
+  private hint: Phaser.GameObjects.Text | null = null
   private coins!: Phaser.Physics.Arcade.StaticGroup
   private coinObjects: Coin[] = []
   private enemies!: Phaser.Physics.Arcade.Group
@@ -172,6 +184,16 @@ export class GameScene extends Phaser.Scene {
       const tile = this.platforms.create(p.x, p.y, p.tileType) as Phaser.Physics.Arcade.Sprite
       tile.refreshBody()
     })
+
+    this.movingPlatforms = level.movingPlatforms.map((data) => new MovingPlatform(this, data))
+    this.backdrop = new Backdrop(this, level.backdrop)
+
+    if (levelIndex === 0) {
+      const text = this.isMobile ? HINT_TEXT_MOBILE : HINT_TEXT_DESKTOP
+      this.hint = this.add.text(HINT_X, HINT_Y, text, {
+        fontSize: HINT_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
+      }).setOrigin(CENTER_ORIGIN)
+    }
 
     // Step 12: recreate coins
     this.coins = this.physics.add.staticGroup()
@@ -303,6 +325,7 @@ export class GameScene extends Phaser.Scene {
   private registerPhysics(): void {
     // Colliders first — same order as PH4 tech contract
     this.physics.add.collider(this.player, this.platforms)
+    this.physics.add.collider(this.player, this.movingPlatforms)
     this.physics.add.collider(this.enemies, this.platforms)
     this.physics.add.collider(this.player, this.questionBlocks, this.handleQuestionBlockHit, undefined, this)
     this.physics.add.collider(this.mushrooms, this.platforms)
@@ -351,6 +374,12 @@ export class GameScene extends Phaser.Scene {
 
   private destroyLevelObjects(): void {
     this.platforms?.destroy(true)
+    this.movingPlatforms.forEach((platform) => { platform.destroy() })
+    this.movingPlatforms = []
+    this.backdrop?.destroy()
+    this.backdrop = null
+    this.hint?.destroy()
+    this.hint = null
     this.coins?.destroy(true)
     this.enemies?.destroy(true)
     this.questionBlocks?.destroy(true)
@@ -374,6 +403,10 @@ export class GameScene extends Phaser.Scene {
   // ══════════════════════════════════════════════════════════════════════
 
   update(time: number, delta: number): void {
+    // World scenery keeps moving during the death animation
+    this.movingPlatforms.forEach((platform) => { platform.update() })
+    this.backdrop?.update()
+
     if (this.isGameOver || this.isDying || this.isLevelCompleting) {
       return
     }
@@ -604,7 +637,7 @@ export class GameScene extends Phaser.Scene {
     if (enemy instanceof Koopa && enemy.getState() === 'in_shell') { enemy.kick(p.x); return }
     if (enemy instanceof Koopa && enemy.getState() === 'shell_sliding') { p.takeDamage(); return }
 
-    const isStomp = eBody.blocked.down &&
+    const isStomp = pBody.velocity.y >= 0 &&
                     pBody.bottom <= eBody.top + STOMP_THRESHOLD
 
     if (isStomp) {

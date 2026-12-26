@@ -25,13 +25,27 @@ export interface QuestionBlockData {
   content: 'coin' | 'mushroom'
 }
 
+export interface MovingPlatformData {
+  fromX: number
+  fromY: number
+  toX: number
+  toY: number
+  width: number
+  height: number
+  speed: number
+  tileType: string
+}
+
+export type BackdropTheme = 'hills' | 'cave' | 'castle'
+
 export interface LevelConfig {
   id: number
   name: string
   bgColor: string
-  bgAsset: string | null
+  backdrop: BackdropTheme
   width: number
   platforms: PlatformData[]
+  movingPlatforms: MovingPlatformData[]
   enemies: EnemyData[]
   coins: CoinData[]
   questionBlocks: QuestionBlockData[]
