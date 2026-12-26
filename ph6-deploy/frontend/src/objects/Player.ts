@@ -5,6 +5,13 @@ import Phaser from 'phaser'
 import { PlayerState } from '../types'
 import {
   PLAYER_MOVE_SPEED,
+  PLAYER_RUN_SPEED,
+  PLAYER_ACCEL,
+  PLAYER_DECEL,
+  PLAYER_TURN_DECEL,
+  PLAYER_AIR_CONTROL,
+  PLAYER_MAX_ACCEL_STEP_MS,
+  TOUCH_RUN_DELAY_MS,
   PLAYER_JUMP_VELOCITY,
   PLAYER_MIN_JUMP_VELOCITY,
   PLAYER_MAX_FALL_SPEED,
@@ -48,6 +55,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private keyD!: Phaser.Input.Keyboard.Key
   private keyW!: Phaser.Input.Keyboard.Key
   private keySpace!: Phaser.Input.Keyboard.Key
+  private keyShift!: Phaser.Input.Keyboard.Key
 
   // Virtual d-pad reference
   private dpadLeftPressed: boolean = false
@@ -55,6 +63,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private dpadJumpPressed: boolean = false
   private dpadJumpJustPressed: boolean = false
   private dpadJumpPrevPressed: boolean = false
+  private touchHoldTimer: number = 0
+  private touchHoldDirection: number = 0
 
   // Dying flag to prevent multiple death triggers
   private isDying: boolean = false
@@ -77,7 +87,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body
     body.setSize(this.frame.realWidth, this.frame.realHeight, true)
     body.setCollideWorldBounds(false)
-    body.setMaxVelocity(PLAYER_MOVE_SPEED, PLAYER_MAX_FALL_SPEED)
+    body.setMaxVelocity(PLAYER_RUN_SPEED, PLAYER_MAX_FALL_SPEED)
 
     // Setup keyboard input
     if (scene.input.keyboard) {
@@ -88,6 +98,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.keyD = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D)
       this.keyW = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W)
       this.keySpace = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
+      this.keyShift = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT)
     }
 
     // Start in idle state
@@ -152,15 +163,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // Horizontal movement
-    if (leftHeld && !rightHeld) {
-      this.setVelocityX(-PLAYER_MOVE_SPEED)
-      this.setFlipX(true)
-    } else if (rightHeld && !leftHeld) {
-      this.setVelocityX(PLAYER_MOVE_SPEED)
-      this.setFlipX(false)
-    } else {
-      this.setVelocityX(0)
+    const direction = (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0)
+    if (direction !== 0) {
+      this.setFlipX(direction < 0)
     }
+    const runHeld = this.keyShift?.isDown || this.isTouchRunActive(delta)
+    this.updateHorizontalVelocity(direction, runHeld, onGround, delta)
 
     // JUMP EXECUTION: jump if on ground OR coyote active, AND buffer active or just pressed
     const canJump = onGround || this.coyoteTimer > 0
@@ -213,6 +221,45 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.wasOnGround = onGround
   }
 
+  // Touch run: same d-pad direction held for TOUCH_RUN_DELAY_MS
+  private isTouchRunActive(delta: number): boolean {
+    const direction = (this.dpadRightPressed ? 1 : 0) - (this.dpadLeftPressed ? 1 : 0)
+    if (direction === 0 || direction !== this.touchHoldDirection) {
+      this.touchHoldDirection = direction
+      this.touchHoldTimer = 0
+      return false
+    }
+    this.touchHoldTimer += delta
+    return this.touchHoldTimer >= TOUCH_RUN_DELAY_MS
+  }
+
+  // Move the current speed towards the target speed instead of snapping to it
+  private updateHorizontalVelocity(
+    direction: number,
+    runHeld: boolean,
+    onGround: boolean,
+    delta: number
+  ): void {
+    const vx = (this.body as Phaser.Physics.Arcade.Body).velocity.x
+    // A run can only start on the ground, but is kept through a jump
+    const canRun = runHeld && (onGround || Math.abs(vx) > PLAYER_MOVE_SPEED)
+    const target = direction * (canRun ? PLAYER_RUN_SPEED : PLAYER_MOVE_SPEED)
+
+    let rate = PLAYER_ACCEL
+    if (direction === 0) {
+      rate = PLAYER_DECEL
+    } else if (vx * direction < 0) {
+      rate = PLAYER_TURN_DECEL
+    }
+    if (!onGround) {
+      rate *= PLAYER_AIR_CONTROL
+    }
+
+    const step = rate * Math.min(delta, PLAYER_MAX_ACCEL_STEP_MS) / 1000
+    const diff = target - vx
+    this.setVelocityX(Math.abs(diff) <= step ? target : vx + Math.sign(diff) * step)
+  }
+
   private updateState(onGround: boolean, isMoving: boolean): void {
     const body = this.body as Phaser.Physics.Arcade.Body
 
@@ -236,6 +283,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private updateAnimation(): void {
+    // Legs move faster when running
+    const speed = Math.abs((this.body as Phaser.Physics.Arcade.Body).velocity.x)
+    this.anims.timeScale = this.currentState === 'walking'
+      ? Math.max(1, speed / PLAYER_MOVE_SPEED)
+      : 1
+
     switch (this.currentState) {
       case 'idle':
         this.play('mario_idle', true)
@@ -374,6 +427,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.jumpBufferTimer = 0
     this.wasOnGround = false
     this.jumpKeyHeld = false
+    this.touchHoldTimer = 0
+    this.touchHoldDirection = 0
     this.setFlipX(false)
     // Tech contract 4.12: explicit invincibility state reset
     this.isInvincible = false

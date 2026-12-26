@@ -12,6 +12,15 @@ export const PHYSICS_GRAVITY_Y = 800
 // Player movement
 export const PLAYER_MOVE_SPEED = 160
 export const PLAYER_RUN_SPEED = 240
+// Horizontal acceleration, px/s^2
+export const PLAYER_ACCEL = 900
+export const PLAYER_DECEL = 1200
+export const PLAYER_TURN_DECEL = 1800
+export const PLAYER_AIR_CONTROL = 0.7
+// Longest frame used for acceleration, so a lag spike does not jump to full speed
+export const PLAYER_MAX_ACCEL_STEP_MS = 50
+// Touch has no Shift: holding a direction this long starts a run
+export const TOUCH_RUN_DELAY_MS = 600
 export const PLAYER_JUMP_VELOCITY = -500
 export const PLAYER_MIN_JUMP_VELOCITY = -200
 export const PLAYER_MAX_FALL_SPEED = 600
@@ -46,6 +55,8 @@ export const KOOPA_SHELL_W = 28
 export const KOOPA_SHELL_H = 24
 // After a stomp or kick the shell ignores the player for this long
 export const KOOPA_SHELL_GRACE_MS = 300
+// Extra grace while a just-kicked shell is still touching a running player
+export const KOOPA_SHELL_CONTACT_GRACE_MS = 50
 
 // Collectibles and scoring
 export const COIN_SCORE = 10

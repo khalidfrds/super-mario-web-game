@@ -600,7 +600,7 @@ export class GameScene extends Phaser.Scene {
     const eBody = enemy.body as Phaser.Physics.Arcade.Body
 
     if (enemy instanceof Goomba && enemy.getState() === 'dead') { return }
-    if (enemy instanceof Koopa && enemy.isShellGraceActive()) { return }
+    if (enemy instanceof Koopa && enemy.isShellGraceActive()) { enemy.keepKickGrace(); return }
     if (enemy instanceof Koopa && enemy.getState() === 'in_shell') { enemy.kick(p.x); return }
     if (enemy instanceof Koopa && enemy.getState() === 'shell_sliding') { p.takeDamage(); return }
 

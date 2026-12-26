@@ -14,7 +14,8 @@ import {
   DIRECTION_LEFT,
   DIRECTION_RIGHT,
   FULL_ALPHA,
-  KOOPA_SHELL_GRACE_MS
+  KOOPA_SHELL_GRACE_MS,
+  KOOPA_SHELL_CONTACT_GRACE_MS
 } from '../data/gameConfig'
 
 export class Koopa extends Phaser.Physics.Arcade.Sprite {
@@ -48,6 +49,13 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
   // True right after a stomp or kick, while the player may still overlap the shell
   isShellGraceActive(): boolean {
     return this.shellGraceTimer > 0
+  }
+
+  // A running player can keep touching a kicked shell — do not hurt them until it is clear
+  keepKickGrace(): void {
+    if (this.currentState === 'shell_sliding') {
+      this.shellGraceTimer = Math.max(this.shellGraceTimer, KOOPA_SHELL_CONTACT_GRACE_MS)
+    }
   }
 
   update(_time: number, delta: number): void {
