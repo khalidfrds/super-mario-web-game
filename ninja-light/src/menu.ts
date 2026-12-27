@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { City } from './city'
 import { NINJAS, type NinjaId } from './config'
 import { canBuy, cityShare, percent, save, store, storyDone } from './save'
+import { fillForRun, hasHub, isFull, offersFull, toHub, toggleFull } from './screen'
 import { sound } from './sound'
 import { ViewScene } from './view'
 import { dress, shimmer, wornBy } from './wardrobe'
@@ -19,6 +20,8 @@ export class MenuScene extends ViewScene {
   private wallet!: Phaser.GameObjects.Text
   private walletIcon!: Phaser.GameObjects.Image
   private mute!: Phaser.GameObjects.Text
+  private full!: Phaser.GameObjects.Text
+  private hub!: Phaser.GameObjects.Text
 
   constructor() { super('Menu') }
 
@@ -55,6 +58,10 @@ export class MenuScene extends ViewScene {
     this.tweens.add({ targets: this.start, scale: 1.04, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.InOut' })
     this.mute = this.label('', 16, '#d9d2ff').setPadding(12, 12, 12, 12).setInteractive({ useHandCursor: true })
       .on('pointerup', () => { sound.unlock(); sound.toggle(); this.layout() })
+    this.full = this.label('', 16, '#d9d2ff').setPadding(12, 12, 12, 12).setInteractive({ useHandCursor: true }).setVisible(offersFull())
+      .on('pointerup', () => { sound.unlock(); toggleFull() })
+    this.hub = this.label('‹ Все игры', 16, '#d9d2ff').setPadding(12, 12, 12, 12).setInteractive({ useHandCursor: true }).setVisible(hasHub)
+      .on('pointerup', () => { toHub() })
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       if (event.repeat) { return }
       if (event.code === 'Space' || event.code === 'Enter') { this.openStory() }
@@ -84,11 +91,13 @@ export class MenuScene extends ViewScene {
 
   private run(): void {
     sound.unlock()
+    fillForRun()
     this.scene.start('Game', {})
   }
 
   private openStory(): void {
     sound.unlock()
+    fillForRun()
     if (save.chapters === 0) { this.scene.start('Game', { chapter: 0, talk: true }) } else { this.scene.start('Chapters') }
   }
 
@@ -122,8 +131,11 @@ export class MenuScene extends ViewScene {
     this.start.setPosition(middle - 207, buttonY)
     this.endless.setPosition(middle, buttonY)
     this.shop.setPosition(middle + 207, buttonY)
-    this.walletIcon.setPosition(24, 24)
-    this.wallet.setPosition(40, 26)
+    const walletY = hasHub ? 60 : 24
+    this.walletIcon.setPosition(24, walletY)
+    this.wallet.setPosition(40, walletY + 2)
+    this.hub.setOrigin(0, 0).setPosition(2, 4)
+    this.full.setText(isFull() ? 'Обычный экран' : 'Весь экран').setOrigin(1, 0).setPosition(w - 6, 36)
     this.mute.setText(save.muted ? 'Звук: выкл' : 'Звук: вкл').setOrigin(1, 0).setPosition(w - 6, 4)
   }
 }

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1158"/><stop offset=".6" stop-color="#6a1f8f"/><stop offset="1" stop-color="#e0357f"/></linearGradient>
+    <radialGradient id="moon"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd66e" stop-opacity=".45"/><stop offset="1" stop-color="#ffd66e" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="256" cy="205" r="215" fill="url(#moon)"/>
+  <!-- Ribbon, head, headband, face -->
+  <path d="M372 150 q50 -36 84 -10 q-34 8 -40 34 q28 -2 36 22 q-44 -2 -84 -18z" fill="#ff2e55" stroke="#120a30" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="256" cy="196" r="126" fill="#262f5e" stroke="#120a30" stroke-width="12"/>
+  <path d="M137 156 Q256 118 375 156 L379 190 Q256 152 133 190z" fill="#ff2e55" stroke="#120a30" stroke-width="9" stroke-linejoin="round"/>
+  <rect x="222" y="124" width="68" height="44" rx="9" fill="#dfe6f5" stroke="#120a30" stroke-width="8"/>
+  <rect x="158" y="190" width="196" height="76" rx="38" fill="#ffd2a8" stroke="#120a30" stroke-width="10"/>
+  <path d="M190 210 l46 12 q-4 30 -24 30 q-22 0 -22 -42z M322 210 l-46 12 q4 30 24 30 q22 0 22 -42z" fill="#120a30"/>
+  <!-- Gamepad -->
+  <path d="M146 300 h220 q58 0 72 62 l12 54 q8 44 -30 48 q-24 2 -42 -22 l-22 -30 h-200 l-22 30 q-18 24 -42 22 q-38 -4 -30 -48 l12 -54 q14 -62 72 -62z" fill="#f4f6ff" stroke="#120a30" stroke-width="13" stroke-linejoin="round"/>
+  <path d="M150 334 h24 v22 h22 v24 h-22 v22 h-24 v-22 h-22 v-24 h22z" fill="#262f5e"/>
+  <circle cx="330" cy="368" r="16" fill="#2fbf5b"/><circle cx="384" cy="368" r="16" fill="#ff2e55"/>
+  <circle cx="357" cy="341" r="16" fill="#ffc61a"/><circle cx="357" cy="395" r="16" fill="#2e9bff"/>
+  <rect x="226" y="358" width="24" height="11" rx="5" fill="#8f97c4"/><rect x="262" y="358" width="24" height="11" rx="5" fill="#8f97c4"/>
+</svg>

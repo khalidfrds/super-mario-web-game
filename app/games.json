@@ -1,0 +1,16 @@
+[
+  {
+    "id": "ninja",
+    "folder": "ninja-light",
+    "title": "Ниндзя света",
+    "text": "Беги по крышам и зажигай город",
+    "color": "#00f0ff"
+  },
+  {
+    "id": "mario",
+    "folder": "ph6-deploy/frontend",
+    "title": "Супер Марио",
+    "text": "Собирай монеты и победи босса",
+    "color": "#ffd23f"
+  }
+]

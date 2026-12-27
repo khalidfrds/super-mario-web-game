@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { City } from './city'
 import { cityShare, save, storyDone } from './save'
+import { fillForRun } from './screen'
 import { sound } from './sound'
 import { CHAPTERS } from './story'
 import { ViewScene } from './view'
@@ -43,6 +44,7 @@ export class ChaptersScene extends ViewScene {
   private play(chapter: number): void {
     if (chapter > save.chapters) { return }
     sound.unlock()
+    fillForRun()
     this.scene.start('Game', { chapter, talk: true })
   }
 

@@ -49,6 +49,8 @@ super-mario-game/
 
 4. Deploy → copy your Vercel URL.
 
+The build puts the menu with all games at the root and this game at `/mario/`, see [`app/README.md`](../app/README.md).
+
 ---
 
 ### Step 3 — Update CORS on Railway

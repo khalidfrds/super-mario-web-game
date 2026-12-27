@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Наши игры</title>
+<meta name="description" content="Ниндзя света и Супер Марио. Играй сразу или установи на телефон.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0a2c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Наши игры">
+<meta property="og:title" content="Наши игры">
+<meta property="og:description" content="Ниндзя света и Супер Марио. Играй сразу или установи на телефон.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header><h1>Наши игры</h1></header>
+<main id="games"></main>
+<footer>
+  <div class="actions">
+    <button id="install" type="button" class="strong">Установить на телефон</button>
+    <button id="share" type="button">Поделиться</button>
+  </div>
+  <p id="state" role="status"></p>
+</footer>
+
+<dialog id="how">
+  <h2>Как установить</h2>
+  <ol id="steps"></ol>
+  <form method="dialog"><button class="strong">Понятно</button></form>
+</dialog>
+
+<dialog id="friends">
+  <h2>Передать друзьям</h2>
+  <div id="code" role="img" aria-label="QR-код с адресом игр"></div>
+  <p>Наведи камеру телефона на код или отправь ссылку:</p>
+  <p id="link"></p>
+  <div class="actions">
+    <button id="send" type="button" class="strong">Отправить ссылку</button>
+    <button id="copy" type="button">Скопировать</button>
+  </div>
+  <form method="dialog"><button class="quiet">Закрыть</button></form>
+</dialog>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

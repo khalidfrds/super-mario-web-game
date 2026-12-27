@@ -36,8 +36,19 @@ function onRelease(action: () => void): void {
   window.addEventListener('pointerup', action, { once: true })
 }
 
+// The common app turns freely, but this game needs a wide screen
+async function turnWide(): Promise<void> {
+  try {
+    await (screen.orientation as LockableOrientation).lock?.('landscape')
+  } catch {
+    // Some browsers turn the screen only for a page in its own full screen
+    if (canGoFullscreen()) { await enter() }
+  }
+}
+
 export function enterFullscreenOnRelease(): void {
-  if (!canGoFullscreen() || isFullscreen() || isInstalledApp()) { return }
+  if (isInstalledApp()) { onRelease(() => { void turnWide() }); return }
+  if (!canGoFullscreen() || isFullscreen()) { return }
   onRelease(() => { void enter() })
 }
 
