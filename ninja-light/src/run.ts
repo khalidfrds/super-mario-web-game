@@ -1,11 +1,12 @@
-import { ENEMY, LIGHT, ROOF, RUN, STAR, THING } from './config'
+import { CHASE, ENEMY, FINALE, LIGHT, ROOF, RUN, STAR, THING } from './config'
+import type { Rules } from './story'
 
 /** The rules of a run. No drawing here, so a bot can play thousands of metres in a second. */
 
 export type ThingKind = 'vent' | 'robot' | 'drone' | 'rival'
 /** calm: on patrol, alert: has seen the ninja, attack: runs or aims, gone: leaves, off: beaten */
 export type Mood = 'calm' | 'alert' | 'attack' | 'gone' | 'off'
-export interface Roof { id: number; x: number; w: number; y: number; lit: boolean }
+export interface Roof { id: number; x: number; w: number; y: number; lit: boolean; helper?: 'granny' | 'boy' }
 export interface Thing {
   id: number; kind: ThingKind; x: number; y: number
   home: number; mood: Mood; since: number
@@ -21,7 +22,8 @@ export interface Star { id: number; x: number; y: number; mine: boolean; target:
 export interface Light { id: number; x: number; y: number; taken: boolean }
 export interface Input { jump: boolean; hold: boolean; dash: boolean; star: boolean }
 export type RunEvent =
-  | { type: 'jump' | 'double' | 'dash' | 'land' | 'hit' | 'fall' | 'rescue' | 'over' | 'throw' | 'aim' | 'block' | 'reload' }
+  | { type: 'jump' | 'double' | 'dash' | 'land' | 'hit' | 'fall' | 'rescue' | 'over' | 'throw' | 'aim' | 'block' | 'reload' | 'caught' | 'grabbed' | 'goal' }
+  | { type: 'helper'; roof: Roof }
   | { type: 'beaten' | 'stomp' | 'alert'; thing: Thing }
   | { type: 'light'; light: Light }
   | { type: 'roof'; roof: Roof }
@@ -31,16 +33,22 @@ const JUMP_HEIGHT = RUN.jump ** 2 / (2 * RUN.gravity)
 
 export class Run {
   x = 0; y = 0; vy = 0
-  time = 0; speed: number = RUN.startSpeed
+  time = 0; speed: number
   hearts: number = RUN.hearts; lightCount = 0
   onRoof = true; over = false
   dashLeft = 0; dashWait = 0; shield = 0
   roofs: Roof[] = []; things: Thing[] = []; lights: Light[] = []; stars: Star[] = []
   starsLeft: number = STAR.start; starWait = 0
+  /** Story: distance to the one who runs ahead, and to the Shadow behind */
+  lead: number = CHASE.lead; gap: number = CHASE.gap
+  caught = false; finished = false
+  /** Where the chapter ends, once its last roof is built */
+  goalX = Infinity
   private jumpsUsed = 0; private coyote = 0; private buffer = 0
   private falling = 0; private cut = false; private nextId = 1; private made = 0
 
-  constructor(private readonly random: () => number = Math.random) {
+  constructor(private readonly random: () => number = Math.random, readonly rules: Rules | null = null) {
+    this.speed = this.speedAt(0)
     this.roofs.push({ id: this.nextId++, x: -500, w: 1500, y: 0, lit: true })
     this.lightRow(500, -42, 5)
     this.grow()
@@ -49,11 +57,27 @@ export class Run {
   get metres(): number { return Math.max(0, Math.floor(this.x / RUN.metre)) }
   get dashing(): boolean { return this.dashLeft > 0 }
 
+  /** 0 to 1: how much of the chapter is done */
+  get progress(): number {
+    const { rules } = this
+    if (!rules) { return 0 }
+    if (this.goalX < Infinity) { return 1 }
+    const share = rules.length ? this.x / rules.length : rules.lights ? this.lightCount / rules.lights
+      : 1 - (this.lead - CHASE.caught) / (CHASE.lead - CHASE.caught)
+    return Math.max(0, Math.min(1, share))
+  }
+
+  private speedAt(time: number): number {
+    return Math.min(this.rules?.maxSpeed ?? RUN.maxSpeed, (this.rules?.startSpeed ?? RUN.startSpeed) + RUN.speedPerSecond * time)
+  }
+
   step(dt: number, input: Input): RunEvent[] {
     const events: RunEvent[] = []
-    if (this.over) { return events }
+    if (this.over || this.finished) { return events }
     this.time += dt
-    this.speed = Math.min(RUN.maxSpeed, RUN.startSpeed + RUN.speedPerSecond * this.time)
+    this.speed = this.speedAt(this.time)
+    // On the last roof the ninja only walks up to the friends
+    if (this.onRoof && this.x > this.goalX - FINALE.goal) { input = { jump: false, hold: false, dash: false, star: false } }
     this.shield = Math.max(0, this.shield - dt)
     this.dashWait = Math.max(0, this.dashWait - dt)
     this.dashLeft = Math.max(0, this.dashLeft - dt)
@@ -77,6 +101,8 @@ export class Run {
     this.flyStars(dt, events)
     this.collect(events)
     this.touch(events)
+    this.chase(dt, events)
+    this.finale(events)
     this.grow()
     return events
   }
@@ -111,7 +137,14 @@ export class Run {
       this.onRoof = true
       this.jumpsUsed = 0
       this.cut = true
-      if (!roof.lit) { roof.lit = true; events.push({ type: 'roof', roof }) }
+      if (!roof.lit) {
+        roof.lit = true
+        events.push({ type: 'roof', roof })
+        if (roof.helper) {
+          this.gap = Math.min(CHASE.mostGap, this.gap + CHASE.helper)
+          events.push({ type: 'helper', roof })
+        }
+      }
       return
     }
     if (this.onRoof && !this.dashing) { this.jumpsUsed = 1 }
@@ -136,6 +169,8 @@ export class Run {
 
   /** Returns true when that was the last one */
   private loseHeart(events: RunEvent[]): boolean {
+    this.lead = Math.min(CHASE.lead, this.lead + CHASE.leadPerHit)
+    this.gap -= CHASE.gapPerHit
     this.hearts -= 1
     if (this.hearts > 0) { return false }
     this.over = true
@@ -159,6 +194,8 @@ export class Run {
   private addLights(count: number, events: RunEvent[]): void {
     const before = Math.floor(this.lightCount / STAR.perLights)
     this.lightCount += count
+    this.lead -= count * CHASE.leadPerLight
+    this.gap = Math.min(CHASE.mostGap, this.gap + count * CHASE.gapPerLight)
     if (Math.floor(this.lightCount / STAR.perLights) > before && this.starsLeft < STAR.most) {
       this.starsLeft += 1
       events.push({ type: 'reload' })
@@ -189,6 +226,63 @@ export class Run {
     events.push({ type: 'hit' })
     this.shield = RUN.hitShield
     this.loseHeart(events)
+  }
+
+  // ---- The story
+
+  private chase(dt: number, events: RunEvent[]): void {
+    if (!this.rules || this.goalX < Infinity || this.over) { return }
+    if (this.rules.quarry) {
+      this.lead -= CHASE.leadPerSecond * dt
+      if (this.lead <= CHASE.caught && !this.caught) { this.caught = true; events.push({ type: 'caught' }) }
+    }
+    if (this.rules.hunter) {
+      this.gap -= CHASE.gapPerSecond * dt
+      if (this.gap < CHASE.touch && this.shield === 0) {
+        events.push({ type: 'grabbed' })
+        this.shield = RUN.fallShield
+        this.loseHeart(events)
+        this.gap = CHASE.afterTouch
+      }
+    }
+  }
+
+  /** Once the task is done the houses out of sight give way to the last roof */
+  private finale(events: RunEvent[]): void {
+    const { rules } = this
+    if (!rules || this.over) { return }
+    if (this.goalX < Infinity) {
+      if (this.x >= this.goalX && this.onRoof) { this.finished = true; events.push({ type: 'goal' }) }
+      return
+    }
+    const done = rules.length ? this.x >= rules.length : rules.lights ? this.lightCount >= rules.lights : this.caught
+    if (!done) { return }
+    const sight = this.x + FINALE.sight
+    const keep = this.roofs.filter((r) => r.x < sight)
+    this.roofs = keep
+    const last = this.lastRoof()
+    const edge = last.x + last.w
+    this.things = this.things.filter((t) => t.home < edge)
+    this.lights = this.lights.filter((l) => l.x < edge)
+    const gap = Math.round(this.speed * JUMP_TIME * 0.45)
+    const roof: Roof = { id: this.nextId++, x: edge + gap, w: FINALE.width, y: Math.min(ROOF.lowest, Math.max(ROOF.highest + 60, last.y)), lit: false }
+    this.roofs.push(roof)
+    this.lightRow(roof.x + 60, roof.y - 42, 8)
+    this.goalX = roof.x + FINALE.goal
+  }
+
+  /** Height of the path at x for those who run ahead: over the roofs, the gaps and the obstacles */
+  path(x: number): number {
+    const next = this.roofs.findIndex((r) => r.x + r.w > x)
+    if (next < 0) { return this.lastRoof().y }
+    const roof = this.roofs[next]
+    if (x < roof.x && next > 0) {
+      const last = this.roofs[next - 1]
+      const k = (x - last.x - last.w) / (roof.x - last.x - last.w)
+      return last.y + (roof.y - last.y) * k - 300 * k * (1 - k)
+    }
+    const hop = this.things.reduce((most, t) => Math.max(most, t.mood === 'off' ? 0 : 1 - ((t.x - x) / 130) ** 2), 0)
+    return roof.y - hop * 135
   }
 
   // ---- Enemies
@@ -295,7 +389,7 @@ export class Run {
   // ---- Building the city ahead
 
   private grow(): void {
-    while (this.lastRoof().x + this.lastRoof().w < this.x + 2600) { this.addRoof() }
+    while (this.goalX === Infinity && this.lastRoof().x + this.lastRoof().w < this.x + 2600) { this.addRoof() }
     const behind = this.x - 900
     this.roofs = this.roofs.filter((r) => r.x + r.w > behind)
     this.things = this.things.filter((t) => t.x > behind && !(t.kind === 'rival' && t.mood === 'gone' && t.since > 1.4))
@@ -309,8 +403,8 @@ export class Run {
     const last = this.lastRoof()
     const edge = last.x + last.w
     // The speed the ninja will have when it gets there
-    const speed = Math.min(RUN.maxSpeed, this.speed + RUN.speedPerSecond * Math.max(0, edge - this.x) / this.speed)
-    const hard = Math.min(1, this.made / 24)
+    const speed = this.speedAt(this.time + Math.max(0, edge - this.x) / this.speed)
+    const hard = this.rules?.hard ?? Math.min(1, this.made / 24)
     this.made += 1
 
     const wide = this.made > 6 && this.random() < 0.15 + hard * 0.2
@@ -319,7 +413,8 @@ export class Run {
     const step = this.made < 3 ? 0 : this.between(-ROOF.maxStep, ROOF.maxStep) * (wide ? 0.4 : 1)
     const y = Math.round(Math.max(ROOF.highest, Math.min(ROOF.lowest, last.y + step)))
 
-    const kinds = this.pickThings(hard)
+    const helper = this.rules?.helpers?.[this.made]
+    const kinds = helper ? [] : this.pickThings(hard)
     // Every enemy gets room: a robot that runs closer and a rival's star are met before the enemy's own place
     const spots: number[] = []
     let at = speed * 0.35
@@ -328,7 +423,7 @@ export class Run {
       spots.push(at)
     })
     const w = Math.round(kinds.length > 0 ? at + speed * 0.75 : speed * 1.25)
-    const roof: Roof = { id: this.nextId++, x: edge + gap, w, y, lit: false }
+    const roof: Roof = { id: this.nextId++, x: edge + gap, w, y, lit: false, helper }
     this.roofs.push(roof)
 
     // Lights show the way: over the gap along the jump, then past every obstacle
@@ -355,12 +450,13 @@ export class Run {
 
   /** The first houses teach one thing each */
   private pickThings(hard: number): ThingKind[] {
-    const lesson: Record<number, ThingKind[]> = { 1: [], 2: ['vent'], 3: ['robot'], 4: ['drone'], 5: ['rival'], 7: ['robot'] }
+    const lesson: Record<number, ThingKind[]> = this.rules?.lessons ?? { 1: [], 2: ['vent'], 3: ['robot'], 4: ['drone'], 5: ['rival'], 7: ['robot'] }
     if (lesson[this.made]) { return lesson[this.made] }
-    const count = this.random() < 0.15 ? 0 : 1 + Math.floor(this.random() * (1 + hard * 1.9))
+    const count = this.random() < (this.rules?.rest ?? 0.15) ? 0 : 1 + Math.floor(this.random() * (1 + hard * 1.9))
     return Array.from({ length: count }, () => {
-      const roll = this.random()
-      return roll < 0.2 ? 'vent' : roll < 0.55 ? 'robot' : roll < 0.8 ? 'drone' : 'rival'
+      const weights = Object.entries(this.rules?.weights ?? { vent: 20, robot: 35, drone: 25, rival: 20 }) as [ThingKind, number][]
+      let roll = this.random() * weights.reduce((sum, [, weight]) => sum + weight, 0)
+      return (weights.find(([, weight]) => (roll -= weight) < 0) ?? weights[0])[0]
     })
   }
 

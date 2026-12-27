@@ -25,7 +25,7 @@ export const ROOF = { highest: -90, lowest: 60, maxStep: 80 }
 
 /** Hit boxes, smaller than the pictures: a near miss should feel like a miss */
 export const THING = {
-  vent: { halfWidth: 26, height: 40 },
+  vent: { halfWidth: 20, height: 36 },
   robot: { halfWidth: 22, height: 96 },
   drone: { halfWidth: 7, height: 250 },
   /** Harmless itself, its star is the danger */
@@ -44,6 +44,14 @@ export const ENEMY = {
 
 export const STAR = { start: 3, most: 5, perLights: 25, speed: 760, range: 680, cooldown: 0.25, life: 0.9, reward: 5 }
 
+/** The story: whoever runs ahead gets closer with every light, the Shadow behind falls back */
+export const CHASE = {
+  lead: 620, caught: 45, leadPerLight: 3.4, leadPerSecond: 3, leadPerHit: 80,
+  gap: 400, mostGap: 470, touch: 75, gapPerLight: 2.4, gapPerSecond: 11, gapPerHit: 90, afterTouch: 330, helper: 170
+}
+/** The last roof of a chapter */
+export const FINALE = { width: 2400, goal: 560, sight: 1150 }
+
 export const LIGHT = { radius: 34, forFullGlow: 240 }
 
 /** This many lights make the whole city shine */
@@ -51,6 +59,8 @@ export const CITY_LIGHTS = 3000
 
 export const NINJAS = [
   { id: 'blue', name: 'Полночь', scarf: 0xff2e55 },
-  { id: 'red', name: 'Огонёк', scarf: 0xff8a1f }
+  { id: 'red', name: 'Огонёк', scarf: 0xff8a1f },
+  /** Joins after the story */
+  { id: 'shadow', name: 'Тень', scarf: 0x7ee8ff }
 ] as const
 export type NinjaId = typeof NINJAS[number]['id']

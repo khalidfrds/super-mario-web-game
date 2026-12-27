@@ -1,5 +1,6 @@
 import { ENEMY, RUN, STAR, THING } from '../src/config'
 import { Run, type Input, type RunEvent, type ThingKind } from '../src/run'
+import { CHAPTERS, type Rules } from '../src/story'
 
 /** A bot with a child's reaction time plays many random cities. */
 
@@ -53,11 +54,11 @@ class Bot {
   }
 }
 
-function play(seed: number, sloppy: number, seconds: number, armed = false): { run: Run; hits: number; falls: number } {
-  const run = new Run(seeded(seed))
+function play(seed: number, sloppy: number, seconds: number, armed = false, rules: Rules | null = null): { run: Run; hits: number; falls: number } {
+  const run = new Run(seeded(seed), rules)
   const bot = new Bot(seeded(seed + 999), sloppy, armed)
   let hits = 0; let falls = 0
-  for (let t = 0; t < seconds && !run.over; t += DT) {
+  for (let t = 0; t < seconds && !run.over && !run.finished; t += DT) {
     for (const e of run.step(DT, bot.think(run))) {
       if (e.type === 'hit') { hits += 1 }
       if (e.type === 'fall') { falls += 1 }
@@ -86,6 +87,15 @@ for (const sloppy of [0.08, 0.14, 0.2, 0.26]) {
 
 const armed = Array.from({ length: 80 }, (_, i) => play(500 + i, 0.2, 300, true))
 console.log('     off by up to 0.2s but throwing stars: median', middle(armed.map((r) => Math.round(r.run.time))), 's')
+
+CHAPTERS.forEach((chapter, i) => {
+  const best = Array.from({ length: 60 }, (_, n) => play(900 + n, 0, 240, false, chapter.rules))
+  check(`chapter ${i + 1}: an exact runner always gets to the end`, best.every((r) => r.run.finished),
+    { seconds: middle(best.map((r) => Math.round(r.run.time))), longest: Math.max(...best.map((r) => Math.round(r.run.time))) })
+  const kids = [0.2, 0.26].map((sloppy) => Array.from({ length: 100 }, (_, n) => play(3000 + n, sloppy, 240, true, chapter.rules)))
+  console.log('     won when off by up to 0.2s:', kids[0].filter((r) => r.run.finished).length, '%, 0.26s:', kids[1].filter((r) => r.run.finished).length, '%')
+  check(`chapter ${i + 1}: the ninja ends on the last roof`, best.every((r) => r.run.onRoof && r.run.roofs.some((f) => r.run.x > f.x && r.run.x < f.x + f.w - 1500)), '')
+})
 
 /** One enemy on one long roof */
 function meet(kind: ThingKind, act: (run: Run, seconds: number) => Partial<Input>, lively = false): { run: Run; events: RunEvent['type'][] } {

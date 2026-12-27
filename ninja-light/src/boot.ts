@@ -6,7 +6,7 @@ const pictures = import.meta.glob<string>('./assets/*.webp', { eager: true, impo
 
 /** Pictures with several poses: size of one pose, the same as in tools/build_art.py */
 const FRAMES: Record<string, [number, number]> = {
-  ninja_blue: [330, 270], ninja_red: [330, 270], robot: [300, 392], drone: [490, 400], rival: [310, 292]
+  ninja_blue: [330, 270], ninja_red: [330, 270], ninja_shadow: [330, 270], robot: [300, 392], drone: [490, 400], rival: [310, 292]
 }
 
 /** Loads the pictures and draws the small textures. */

@@ -81,6 +81,48 @@ def enemies():
     save(star.resize((112, 112), Image.LANCZOS), 'star')
 
 
+# ---- Friends of the story, their faces, and the Shadow as a runner
+def friends():
+    sheet = Image.open(ART / 'cast.webp').convert('RGBA')
+    items = Image.open(ART / 'items.webp').convert('RGBA')
+
+    def cut(source, box, name, height):
+        part = source.crop(box)
+        save(part.resize((round(part.width * height / part.height), height), Image.LANCZOS), name)
+
+    def face(source, box, name):
+        """A round portrait for the conversations"""
+        size = 168
+        picture = Image.new('RGBA', (size, size), (74, 62, 140, 255))
+        picture.alpha_composite(source.crop(box).resize((size, size), Image.LANCZOS))
+        yy, xx = np.mgrid[0:size, 0:size] - (size - 1) / 2
+        picture.putalpha(Image.fromarray((np.clip(size / 2 - np.hypot(yy, xx), 0, 1) * 255).astype('uint8')))
+        save(picture, name)
+
+    cut(sheet, (894, 298, 1082, 616), 'granny', 240)
+    cut(sheet, (1133, 329, 1270, 618), 'boy', 220)
+    cut(sheet, (574, 152, 858, 590), 'shadow', 400)
+    face(sheet, (922, 298, 1062, 438), 'grannyFace')
+    face(sheet, (1133, 329, 1247, 443), 'boyFace')
+    face(sheet, (664, 190, 864, 390), 'shadowFace')
+    cut(items, (308, 296, 572, 508), 'kittenRun', 130)
+    cut(items, (610, 262, 814, 520), 'kittenSit', 150)
+    cut(items, (1048, 230, 1318, 552), 'lanternOn', 180)
+    for color in ('blue', 'red'):
+        face(Image.open(ART / f'ninja_{color}.webp').convert('RGBA'), (100, 246, 226, 372), f'{color}Face')
+
+    # The Shadow has one drawing: leaning it makes the poses
+    shadow = sheet.crop((574, 152, 858, 590))
+    shadow = shadow.resize((round(shadow.width * 236 / shadow.height), 236), Image.LANCZOS)
+    out = Image.new('RGBA', (FRAME_W * 4, FRAME_H))
+    for i, lean in enumerate((0, -9, -13, -20)):
+        pose = shadow.rotate(lean, Image.BICUBIC, expand=True)
+        frame = Image.new('RGBA', (FRAME_W, FRAME_H))
+        frame.alpha_composite(pose, (max(0, 204 - pose.width // 2), max(0, FOOT_Y - 8 - pose.height)))
+        out.paste(frame, (i * FRAME_W, 0))
+    save(out, 'ninja_shadow')
+
+
 # ---- City: houses without sky, windows off, and windows as separate layers
 def city():
     rgb = np.array(Image.open(ART / 'city.jpg').convert('RGB')).astype(int)
@@ -169,6 +211,6 @@ def city():
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     parts = {'ninjas': lambda: (ninja('ninja_blue.webp', 'ninja_blue'), ninja('ninja_red.webp', 'ninja_red')),
-             'enemies': enemies, 'city': city}
+             'enemies': enemies, 'friends': friends, 'city': city}
     for part in sys.argv[1:] or parts:
         parts[part]()

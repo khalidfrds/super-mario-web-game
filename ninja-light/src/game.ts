@@ -1,19 +1,30 @@
 import Phaser from 'phaser'
+import { Cast, storyNinja } from './cast'
 import { City } from './city'
-import { LIGHT, NINJAS, RUN, STAR } from './config'
+import { CHASE, FINALE, LIGHT, NINJAS, RUN, STAR } from './config'
 import { ThingView } from './enemies'
 import { Run, type Light, type Roof, type RunEvent, type Star, type Thing } from './run'
-import { cityShare, finishRun, learn, percent, save } from './save'
+import { cityShare, finishChapter, finishRun, learn, percent, save } from './save'
 import { sound } from './sound'
+import { CHAPTERS, type Chapter, type Line } from './story'
+import { Talk } from './talk'
 import { ViewScene } from './view'
 
 const STEP = 1 / 120
 const NINJA_SCALE = 0.4
-type Mode = 'run' | 'pause' | 'over'
+type Mode = 'talk' | 'run' | 'pause' | 'over'
 type RoofView = { wall: Phaser.GameObjects.TileSprite; lights: Phaser.GameObjects.TileSprite; edge: Phaser.GameObjects.Rectangle; halo: Phaser.GameObjects.Rectangle }
 
 export class GameScene extends ViewScene {
   private run!: Run
+  /** Number of the chapter, or -1 in the endless run */
+  private number = -1
+  private chapter: Chapter | null = null
+  private withTalk = false
+  private cast: Cast | null = null
+  private talk: Talk | null = null
+  private look = ''
+  private bright = 0
   private mode: Mode = 'run'
   private city!: City
   private ninja!: Phaser.GameObjects.Image
@@ -42,9 +53,19 @@ export class GameScene extends ViewScene {
 
   constructor() { super('Game') }
 
+  init(data: { chapter?: number; talk?: boolean }): void {
+    this.number = data.chapter ?? -1
+    this.chapter = CHAPTERS[this.number] ?? null
+    this.withTalk = data.talk ?? false
+  }
+
   create(): void {
-    this.run = new Run()
+    this.run = new Run(Math.random, this.chapter?.rules ?? null)
     this.mode = 'run'
+    this.look = this.chapter ? storyNinja().id : save.ninja
+    this.cast = null
+    this.talk = null
+    this.bright = 0
     this.roofs.clear(); this.things.clear(); this.stars.clear(); this.flames.clear(); this.taught.clear()
     this.panel = null
     this.jump = this.hold = this.dash = this.star = false
@@ -52,12 +73,12 @@ export class GameScene extends ViewScene {
     this.rest = this.ghostAt = this.slow = this.cameraY = this.hintUntil = 0
     this.passed = false
     // Every run starts a bit brighter as the city collects lights
-    this.startGlow = this.glow = cityShare() * 0.55
+    this.startGlow = this.glow = this.chapter ? this.chapter.glow[0] : cityShare() * 0.55
 
     this.city = new City(this)
     this.city.setGlow(this.glow)
     this.shadow = this.add.ellipse(0, 0, 54, 9, 0x000000, 0.4).setDepth(4)
-    this.ninja = this.add.image(0, 0, `ninja_${save.ninja}`, 1).setOrigin(0.62, 0.97).setScale(NINJA_SCALE).setDepth(10)
+    this.ninja = this.add.image(0, 0, `ninja_${this.look}`, 1).setOrigin(0.62, 0.97).setScale(NINJA_SCALE).setDepth(10)
     this.sparks = this.add.particles(0, 0, 'glow', {
       speed: { min: 40, max: 190 }, lifespan: 420, scale: { start: 0.16, end: 0 }, tint: 0xffce68, blendMode: 'ADD', emitting: false
     }).setDepth(12)
@@ -67,9 +88,33 @@ export class GameScene extends ViewScene {
     this.makeHud()
     this.listen()
     sound.glow = this.glow
-    sound.play()
     this.watchView()
+    if (this.chapter) {
+      this.cast = new Cast(this, this.chapter, this.run)
+      this.cast.begin(this.withTalk)
+    }
+    if (this.chapter && this.withTalk) {
+      this.speak(this.chapter.intro, () => { this.time.delayedCall(250, () => { this.go() }) })
+    } else { this.go() }
     this.sync(0)
+  }
+
+  /** The run begins */
+  private go(): void {
+    this.mode = 'run'
+    this.jump = this.dash = this.star = this.hold = false
+    sound.play()
+    if (this.chapter) { this.say(this.chapter.goal, 3.2) }
+  }
+
+  private speak(lines: Line[], then: () => void): void {
+    this.mode = 'talk'
+    this.talk = new Talk(this, this.view, lines, (line) => {
+      if (!line.act) { return }
+      this.cast?.act(line.act, this.ninja)
+      if (line.act === 'lantern' || line.act === 'kittenHome') { sound.record(); this.bright = 0.12 }
+      if (line.act === 'share') { sound.record(); this.bright = 1 }
+    }, () => { this.talk = null; then() })
   }
 
   // ---- Controls: a tap jumps, the round buttons dash and throw
@@ -78,9 +123,10 @@ export class GameScene extends ViewScene {
     this.input.addPointer(2)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       sound.unlock()
-      if (this.mode !== 'run') { return }
       const x = pointer.x / this.view.ratio
       const y = pointer.y / this.view.ratio
+      if (this.talk) { this.talk.tap(x, y); return }
+      if (this.mode !== 'run') { return }
       if (x > this.view.w - 64 && y < 64) { this.pause(); return }
       const { r, dash, star, y: buttonY } = this.buttons()
       const toDash = Phaser.Math.Distance.Between(x, y, dash, buttonY)
@@ -105,12 +151,16 @@ export class GameScene extends ViewScene {
       sound.unlock()
       if (event.code === 'Escape' || event.code === 'KeyP') { if (this.mode === 'run') { this.pause() } else if (this.mode === 'pause') { this.resumeRun() } }
       if (event.code === 'KeyM') { sound.toggle() }
+      if (this.talk) {
+        if (event.code === 'Escape') { this.talk.finish() } else if (event.code === 'Space' || event.code === 'Enter') { this.talk.next() }
+        return
+      }
       if (this.mode === 'run') {
         if (jumpKeys.includes(event.code)) { this.jump = this.hold = true }
         if (dashKeys.includes(event.code)) { this.dash = true }
         if (starKeys.includes(event.code)) { this.star = true }
       } else if (event.code === 'Space' || event.code === 'Enter') {
-        if (this.mode === 'pause') { this.resumeRun() } else if (this.time.now > this.overAt + 700) { this.scene.restart() }
+        if (this.mode === 'pause') { this.resumeRun() } else if (this.panel && this.time.now > this.overAt + 700) { this.onward() }
       }
     })
     this.input.keyboard?.on('keyup', (event: KeyboardEvent) => { if (jumpKeys.includes(event.code)) { this.hold = false } })
@@ -141,19 +191,28 @@ export class GameScene extends ViewScene {
       this.slow = Math.max(0, this.slow - delta / 1000)
       // A slow page gives a slower game, never a jump through a house
       this.rest += Math.min(delta / 1000, 0.05) * (this.slow > 0 ? 0.35 : 1)
-      while (this.rest >= STEP && !this.run.over) {
+      while (this.rest >= STEP && !this.run.over && !this.run.finished) {
         this.rest -= STEP
         const events = this.run.step(STEP, { jump: this.jump, hold: this.hold, dash: this.dash, star: this.star })
         this.jump = this.dash = this.star = false
         for (const event of events) { this.show(event) }
       }
     }
-    const target = Math.min(1, this.startGlow + this.run.lightCount / LIGHT.forFullGlow)
+    const target = this.brightness()
     this.glow += (target - this.glow) * Math.min(1, delta / 500)
     sound.glow = this.glow
     this.city.setGlow(this.glow)
     this.city.update(this.run.x, time / 1000)
     this.sync(delta / 1000)
+  }
+
+  private brightness(): number {
+    const { chapter, run } = this
+    if (!chapter) { return Math.min(1, this.startGlow + run.lightCount / LIGHT.forFullGlow) }
+    // The closer the Shadow, the darker the city
+    if (chapter.rules.hunter && run.goalX === Infinity) { return 0.12 + 0.5 * Math.max(0, run.gap) / CHASE.mostGap }
+    const [from, to] = chapter.glow
+    return Math.min(1, from + (to - from) * run.progress + this.bright)
   }
 
   private show(event: RunEvent): void {
@@ -175,6 +234,14 @@ export class GameScene extends ViewScene {
       case 'fall': sound.fall(); this.shake(0.008); break
       case 'rescue': this.sparks.explode(16, x, y - 30); break
       case 'over': this.finish(); break
+      case 'grabbed': sound.hit(); this.shake(0.014); this.say('Тень догнала! Собирай огоньки!'); break
+      case 'helper': sound.record(); this.sparks.explode(26, event.roof.x + event.roof.w * 0.6, event.roof.y - 40); this.say('Мы светим тебе! Беги!'); break
+      case 'caught':
+        sound.record()
+        this.cast?.caught()
+        this.say(this.chapter?.rules.quarry === 'kitten' ? 'Рыжик пойман!' : 'Тень остановилась')
+        break
+      case 'goal': this.arrive(); break
     }
   }
 
@@ -205,12 +272,19 @@ export class GameScene extends ViewScene {
 
   private neon(id: number): number { return [0x00f0ff, 0xff4fd8, 0xffd23f][id % 3] }
 
+  /** In the chase the ninja runs further right, to see who follows */
+  private get anchor(): number {
+    return this.chapter?.rules.hunter ? Math.round(this.view.w * (this.view.portrait ? 0.34 : 0.38)) : this.view.ninja
+  }
+
   /** Brings the picture in line with the rules */
   private sync(dt: number): void {
     const run = this.run
     const { view } = this
-    this.cameraY += (Phaser.Math.Clamp(run.y * 0.3, -60, 30) - this.cameraY) * Math.min(1, dt * 5)
-    this.cameras.main.setScroll(run.x - view.ninja, this.cameraY - view.ground)
+    // During a conversation the roof moves up, clear of the text
+    const talkLift = this.talk && !view.portrait ? 62 + Math.max(0, run.y * 0.7) : 0
+    this.cameraY += (Phaser.Math.Clamp(run.y * 0.3, -60, 30) + talkLift - this.cameraY) * Math.min(1, dt * 5)
+    this.cameras.main.setScroll(run.x - this.anchor, this.cameraY - view.ground)
 
     this.match(this.roofs, run.roofs, (roof) => this.makeRoof(roof), (v) => { Object.values(v).forEach((o) => { o.destroy() }) })
     this.match(this.things, run.things, (thing) => new ThingView(this, thing, this.label('!', 34, '#ff4a5e')), (v) => { v.destroy() })
@@ -229,7 +303,9 @@ export class GameScene extends ViewScene {
     const { ninja } = this
     const phase = run.x / (62 + run.speed * 0.06)
     ninja.setPosition(run.x, run.y)
-    if (run.dashing) {
+    if (this.mode === 'talk' || run.finished) {
+      ninja.setFrame(0).setAngle(0).setScale(NINJA_SCALE, NINJA_SCALE * (1 + Math.sin(this.time.now / 380) * 0.012))
+    } else if (run.dashing) {
       ninja.setFrame(1).setAngle(10).setScale(NINJA_SCALE * 1.12, NINJA_SCALE * 0.9)
       if (this.time.now > this.ghostAt) { this.ghostAt = this.time.now + 28; this.ghost() }
     } else if (run.onRoof) {
@@ -239,11 +315,12 @@ export class GameScene extends ViewScene {
     } else {
       ninja.setFrame(3).setAngle(Phaser.Math.Clamp(run.vy * 0.018, -12, 14)).setScale(NINJA_SCALE * (run.vy < 0 ? 0.97 : 1), NINJA_SCALE * (run.vy < 0 ? 1.04 : 1))
     }
-    ninja.setAlpha(run.shield > 0 && !run.over && Math.floor(this.time.now / 80) % 2 === 0 ? 0.35 : 1)
+    ninja.setAlpha(run.shield > 0 && !run.over && this.mode === 'run' && !run.finished && Math.floor(this.time.now / 80) % 2 === 0 ? 0.35 : 1)
     const under = run.roofs.find((r) => run.x > r.x && run.x < r.x + r.w && run.y <= r.y + 2)
     this.shadow.setVisible(Boolean(under))
     if (under) { this.shadow.setPosition(run.x, under.y + 3).setScale(Phaser.Math.Clamp(1 - (under.y - run.y) / 320, 0.3, 1)) }
 
+    this.cast?.update(this.time.now, ninja, this.mode === 'talk', view.portrait)
     this.syncHud()
   }
 
@@ -256,6 +333,9 @@ export class GameScene extends ViewScene {
 
   private makeRoof(roof: Roof): RoofView {
     const depth = 900
+    // Friends appear together with their roof
+    if (roof.helper) { this.cast?.helper(roof.helper, roof.x + roof.w * 0.6, roof.y) }
+    if (roof.x + FINALE.goal === this.run.goalX) { this.cast?.end(this.run.goalX, roof.y) }
     const color = roof.lit ? this.neon(roof.id) : 0x6a62a0
     const tile = (key: string): Phaser.GameObjects.TileSprite =>
       this.add.tileSprite(roof.x, roof.y + 6, roof.w, depth, key).setOrigin(0).setDepth(1)
@@ -275,7 +355,7 @@ export class GameScene extends ViewScene {
 
   private ghost(): void {
     const { ninja } = this
-    const color = NINJAS.find((n) => n.id === save.ninja)?.scarf ?? 0xffffff
+    const color = NINJAS.find((n) => n.id === this.look)?.scarf ?? 0xffffff
     const ghost = this.add.image(ninja.x, ninja.y, ninja.texture.key, ninja.frame.name).setOrigin(0.62, 0.97)
       .setScale(ninja.scaleX, ninja.scaleY).setAngle(ninja.angle).setTintFill(color).setAlpha(0.4).setDepth(8)
     this.tweens.add({ targets: ghost, alpha: 0, duration: 260, onComplete: () => { ghost.destroy() } })
@@ -309,23 +389,34 @@ export class GameScene extends ViewScene {
     this.hint.setPosition(w / 2, portrait ? h * 0.2 : 112)
     this.pauseIcon.clear().fillStyle(0x160c38, 0.75).fillRoundedRect(w - 56, top - 4, 44, 44, 10).fillStyle(0xffffff)
       .fillRect(w - 42, top + 8, 6, 20).fillRect(w - 32, top + 8, 6, 20)
+    this.talk?.layout(this.view)
     if (this.panel) { this.panel.setPosition(w / 2, h / 2) }
   }
 
   private syncHud(): void {
     const run = this.run
-    this.metres.setText(`${run.metres} м`)
-    const best = save.best[save.ninja]
-    const beaten = best > 0 && run.metres > best
-    this.best.setText(best === 0 ? '' : beaten ? 'новый рекорд!' : `рекорд ${best} м`).setColor(beaten ? '#ffd66e' : '#cfc6ff')
-    if (beaten && !this.passed && this.mode === 'run') { this.passed = true; sound.record(); this.say('НОВЫЙ РЕКОРД!') }
+    const playing = this.mode !== 'talk'
+    for (const item of [this.metres, this.best, this.count, this.countIcon, this.pauseIcon, this.dashIcon, this.dashLabel, this.starIcon, this.starCount, ...this.hearts]) { item.setVisible(playing) }
+    if (this.chapter) { this.showTask(this.chapter) } else {
+      this.metres.setText(`${run.metres} м`)
+      const best = save.best[save.ninja]
+      const beaten = best > 0 && run.metres > best
+      this.best.setText(best === 0 ? '' : beaten ? 'новый рекорд!' : `рекорд ${best} м`).setColor(beaten ? '#ffd66e' : '#cfc6ff')
+      if (beaten && !this.passed && this.mode === 'run') { this.passed = true; sound.record(); this.say('НОВЫЙ РЕКОРД!') }
+    }
     this.count.setText(String(run.lightCount))
     this.countIcon.setPosition(this.count.x - this.count.width - 18, this.count.y - 2)
     this.hearts.forEach((heart, i) => { heart.setTexture(i < run.hearts ? 'heart' : 'heartOff') })
 
     const { r, y, dash: x, star } = this.buttons()
     const ready = 1 - run.dashWait / RUN.dashCooldown
-    this.dashIcon.clear().fillStyle(0x160c38, 0.6).fillCircle(x, y, r).lineStyle(4, 0x5a5290, 0.8).strokeCircle(x, y, r)
+    this.dashIcon.clear()
+    if (this.chapter) {
+      const top = this.metres.y + 34
+      this.dashIcon.fillStyle(0x160c38, 0.8).fillRoundedRect(16, top, 170, 11, 5)
+        .fillStyle(0xffd66e).fillRoundedRect(16, top, Math.max(11, 170 * run.progress), 11, 5)
+    }
+    this.dashIcon.fillStyle(0x160c38, 0.6).fillCircle(x, y, r).lineStyle(4, 0x5a5290, 0.8).strokeCircle(x, y, r)
       .lineStyle(5, ready >= 1 ? 0x00f0ff : 0x8f87c9).beginPath()
       .arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, ready)).strokePath()
     this.dashLabel.setPosition(x, y).setAlpha(ready >= 1 ? 1 : 0.45)
@@ -340,6 +431,18 @@ export class GameScene extends ViewScene {
 
     this.teach()
     this.hint.setAlpha(this.run.time < this.hintUntil && this.mode === 'run' ? 1 : 0)
+  }
+
+  /** What is left to do in the chapter */
+  private showTask(chapter: Chapter): void {
+    const { run } = this
+    const { rules } = chapter
+    const left = run.goalX < Infinity ? 'Почти на месте!'
+      : rules.length ? `Осталось ${Math.ceil((rules.length - run.x) / RUN.metre)} м`
+        : rules.lights ? `Фонарь ${Math.min(run.lightCount, rules.lights)} / ${rules.lights}`
+          : rules.quarry === 'kitten' ? 'До Рыжика' : 'До Тени'
+    this.metres.setText(left).setFontSize(22)
+    this.best.setText('')
   }
 
   private say(text: string, seconds = 1.8): void {
@@ -357,7 +460,7 @@ export class GameScene extends ViewScene {
       this.taught.add(key)
       if (learn(key)) { this.say(text, 2.2) }
     }
-    if (run.x > 120) { once('start', touch ? 'Нажми на экран — прыжок' : 'Пробел — прыжок') }
+    if (run.x > 120 && this.number <= 0 && run.time > this.hintUntil) { once('start', touch ? 'Нажми на экран — прыжок' : 'Пробел — прыжок') }
     const next = run.things.find((t) => t.x > run.x && t.mood !== 'off' && t.mood !== 'gone')
     if (!next || next.x - run.x > run.speed * 1.6) { return }
     if (next.kind === 'rival') { once('rival', 'Прыгай через сюрикен!'); return }
@@ -382,7 +485,7 @@ export class GameScene extends ViewScene {
     ], [
       { text: 'Дальше', color: 0x00f0ff, action: () => { this.resumeRun() }, y: -34 },
       { text: 'Звук вкл / выкл', color: 0x8f87c9, action: () => { sound.toggle() }, y: 34 },
-      { text: 'В меню', color: 0xff4fd8, action: () => { this.scene.start('Menu') }, y: 102 }
+      { text: this.chapter ? 'К главам' : 'В меню', color: 0xff4fd8, action: () => { this.leave() }, y: 102 }
     ])
   }
 
@@ -395,10 +498,55 @@ export class GameScene extends ViewScene {
     sound.play()
   }
 
+  /** The last roof: friends talk, then the next chapter opens */
+  private arrive(): void {
+    const { chapter } = this
+    if (!chapter) { return }
+    sound.stop()
+    this.speak(chapter.outro, () => {
+      this.mode = 'over'
+      this.overAt = this.time.now
+      const last = this.number === CHAPTERS.length - 1
+      const first = last && save.chapters < CHAPTERS.length
+      finishChapter(this.number, this.run.lightCount)
+      sound.record()
+      this.open(first ? 310 : 280, [
+        { text: last ? 'Город снова светится!' : `Глава ${this.number + 1} пройдена!`, size: 26, y: first ? -108 : -92 },
+        { text: `+${this.run.lightCount} огоньков городу`, size: 19, y: first ? -68 : -52, color: '#ffd66e' },
+        ...(first ? [{ text: 'Тень теперь твой друг:\nвыбери её в меню!', size: 18, y: -28, color: '#9fe8ff' }] : [])
+      ], [
+        { text: last ? 'В меню' : 'Дальше', color: 0x00f0ff, action: () => { this.onward() }, y: first ? 34 : 6 },
+        { text: 'К главам', color: 0xff4fd8, action: () => { this.leave() }, y: first ? 100 : 74 }
+      ])
+    })
+  }
+
+  /** The main button of the closing panel */
+  private onward(): void {
+    if (!this.chapter) { this.scene.restart({}); return }
+    if (!this.run.finished) { this.scene.restart({ chapter: this.number, talk: false }); return }
+    if (this.number === CHAPTERS.length - 1) { this.scene.start('Menu') } else { this.scene.restart({ chapter: this.number + 1, talk: true }) }
+  }
+
+  private leave(): void { this.scene.start(this.chapter ? 'Chapters' : 'Menu') }
+
   private finish(): void {
     this.mode = 'over'
     this.overAt = this.time.now
     sound.stop()
+    if (this.chapter) {
+      sound.over()
+      this.time.delayedCall(450, () => {
+        this.open(270, [
+          { text: 'Попробуем ещё раз?', size: 25, y: -84 },
+          { text: this.chapter?.goal ?? '', size: 17, y: -48, color: '#ffd66e' }
+        ], [
+          { text: 'Ещё раз', color: 0x00f0ff, action: () => { this.onward() }, y: 8 },
+          { text: 'К главам', color: 0xff4fd8, action: () => { this.leave() }, y: 76 }
+        ])
+      })
+      return
+    }
     const before = cityShare()
     const { metres, lightCount } = this.run
     const record = finishRun(metres, lightCount)
@@ -411,7 +559,7 @@ export class GameScene extends ViewScene {
         { text: `+${lightCount} огоньков городу`, size: 21, y: -32, color: '#ffd66e' },
         { text: full ? 'Весь город снова светится!' : `Город светится на ${percent(cityShare())}`, size: 18, y: -4 }
       ], [
-        { text: 'Ещё раз', color: 0x00f0ff, action: () => { this.scene.restart() }, y: 48 },
+        { text: 'Ещё раз', color: 0x00f0ff, action: () => { this.onward() }, y: 48 },
         { text: 'В меню', color: 0xff4fd8, action: () => { this.scene.start('Menu') }, y: 110 }
       ])
     })
