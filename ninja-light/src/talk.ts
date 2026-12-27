@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { FACES, NAMES, storyNinja } from './cast'
 import type { Line } from './story'
 import { FONT, type View } from './view'
+import { dressFace, wornBy } from './wardrobe'
 
 /** The conversation at the bottom of the screen. A tap shows the next line. */
 export class Talk {
@@ -41,7 +42,7 @@ export class Talk {
     if (!line) { this.end(); return }
     this.shownAt = this.scene.time.now
     const hero = storyNinja()
-    this.face.setTexture(line.who === 'hero' ? `${hero.id}Face` : FACES[line.who]).setDisplaySize(84, 84)
+    this.face.setTexture(line.who === 'hero' ? dressFace(this.scene, hero.id, wornBy(hero.id)) : FACES[line.who]).setDisplaySize(84, 84)
     this.name.setText(line.who === 'hero' ? hero.name : NAMES[line.who])
     this.text.setText(line.text)
     this.scene.tweens.add({ targets: [this.text, this.name, this.face], alpha: { from: 0, to: 1 }, duration: 160 })

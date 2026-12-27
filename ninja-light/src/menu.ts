@@ -1,9 +1,10 @@
 import Phaser from 'phaser'
 import { City } from './city'
 import { NINJAS, type NinjaId } from './config'
-import { cityShare, percent, save, store, storyDone } from './save'
+import { canBuy, cityShare, percent, save, store, storyDone } from './save'
 import { sound } from './sound'
 import { ViewScene } from './view'
+import { dress, shimmer, wornBy } from './wardrobe'
 
 export class MenuScene extends ViewScene {
   private city!: City
@@ -14,6 +15,9 @@ export class MenuScene extends ViewScene {
   private cards: { box: Phaser.GameObjects.Graphics; ninja: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; best: Phaser.GameObjects.Text; zone: Phaser.GameObjects.Zone }[] = []
   private start!: Phaser.GameObjects.Container
   private endless!: Phaser.GameObjects.Container
+  private shop!: Phaser.GameObjects.Container
+  private wallet!: Phaser.GameObjects.Text
+  private walletIcon!: Phaser.GameObjects.Image
   private mute!: Phaser.GameObjects.Text
 
   constructor() { super('Menu') }
@@ -28,7 +32,7 @@ export class MenuScene extends ViewScene {
     this.bar = this.add.graphics().setScrollFactor(0)
     this.cards = NINJAS.map((ninja) => ({
       box: this.add.graphics().setScrollFactor(0),
-      ninja: this.add.image(0, 0, `ninja_${ninja.id}`, 0).setScrollFactor(0).setOrigin(0.62, 1).setScale(0.52),
+      ninja: this.add.image(0, 0, this.open(ninja.id) ? dress(this, ninja.id, wornBy(ninja.id)) : `ninja_${ninja.id}`, 0).setScrollFactor(0).setOrigin(0.62, 1).setScale(0.52),
       name: this.label(this.open(ninja.id) ? ninja.name : '???', 20),
       best: this.label(!this.open(ninja.id) ? 'пройди историю' : save.best[ninja.id] > 0 ? `рекорд ${save.best[ninja.id]} м` : 'рекорда пока нет', 14, '#ffd66e'),
       zone: this.add.zone(0, 0, 156, 205).setScrollFactor(0).setInteractive({ useHandCursor: true })
@@ -41,8 +45,13 @@ export class MenuScene extends ViewScene {
           this.layout()
         })
     }))
-    this.start = this.button('ИСТОРИЯ', 225, 0x00f0ff, () => { this.openStory() }, 27)
-    this.endless = this.button('ЗАБЕГ', 225, 0xff4fd8, () => { this.run() }, 27)
+    this.start = this.button('ИСТОРИЯ', 194, 0x00f0ff, () => { this.openStory() }, 24)
+    this.endless = this.button('ЗАБЕГ', 194, 0xff4fd8, () => { this.run() }, 24)
+    this.shop = this.button('МАГАЗИН', 194, 0xffd23f, () => { this.openShop() }, 24)
+    // A dot says that the lights are enough for something new
+    if (canBuy()) { this.shop.add(this.add.circle(92, -24, 9, 0xff2e63).setStrokeStyle(2, 0xffffff)) }
+    this.wallet = this.label(String(save.wallet), 22, '#ffd66e').setOrigin(0, 0.5).setShadow(0, 2, '#000000', 4)
+    this.walletIcon = this.add.image(0, 0, 'light').setScrollFactor(0).setScale(0.45)
     this.tweens.add({ targets: this.start, scale: 1.04, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.InOut' })
     this.mute = this.label('', 16, '#d9d2ff').setPadding(12, 12, 12, 12).setInteractive({ useHandCursor: true })
       .on('pointerup', () => { sound.unlock(); sound.toggle(); this.layout() })
@@ -50,6 +59,7 @@ export class MenuScene extends ViewScene {
       if (event.repeat) { return }
       if (event.code === 'Space' || event.code === 'Enter') { this.openStory() }
       if (event.code === 'KeyR') { this.run() }
+      if (event.code === 'KeyB') { this.openShop() }
       if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
         const choice = NINJAS.filter((n) => this.open(n.id))
         const now = choice.findIndex((n) => n.id === save.ninja)
@@ -62,7 +72,15 @@ export class MenuScene extends ViewScene {
     this.watchView()
   }
 
-  update(time: number): void { this.city.update(time * 0.05, time / 1000) }
+  update(time: number): void {
+    this.city.update(time * 0.05, time / 1000)
+    this.cards.forEach((card, i) => { if (this.open(NINJAS[i].id)) { shimmer(card.ninja, wornBy(NINJAS[i].id), time) } })
+  }
+
+  private openShop(): void {
+    sound.unlock()
+    this.scene.start('Shop')
+  }
 
   private run(): void {
     sound.unlock()
@@ -90,7 +108,7 @@ export class MenuScene extends ViewScene {
       const color = NINJAS[i].scarf
       card.box.clear().fillStyle(0x120a30, chosen ? 0.95 : 0.88).fillRoundedRect(x - 78, cardY - 100, 156, 205, 14)
         .lineStyle(chosen ? 4 : 2, chosen ? color : 0x5a5290).strokeRoundedRect(x - 78, cardY - 100, 156, 205, 14)
-      card.ninja.setPosition(x, cardY + 48).setAlpha(chosen ? 1 : 0.6)
+      card.ninja.setPosition(x, cardY + 48).setAlpha((chosen ? 1 : 0.6) * (wornBy(NINJAS[i].id)?.alpha ?? 1))
       if (!this.open(NINJAS[i].id)) { card.ninja.setTintFill(0x3a3358) }
       card.name.setPosition(x, cardY + 65)
       card.best.setPosition(x, cardY + 88)
@@ -100,8 +118,12 @@ export class MenuScene extends ViewScene {
     this.share.setPosition(middle, barY)
     this.bar.clear().fillStyle(0x120a30, 0.88).fillRoundedRect(middle - 172, barY - 13, 344, 46, 12).fillStyle(0x3a3358).fillRoundedRect(middle - 160, barY + 14, 320, 12, 6)
     if (save.lights > 0) { this.bar.fillStyle(0xffd66e).fillRoundedRect(middle - 160, barY + 14, Math.max(12, 320 * cityShare()), 12, 6) }
-    this.start.setPosition(middle - 124, portrait ? barY + 95 : h - 42)
-    this.endless.setPosition(middle + 124, portrait ? barY + 95 : h - 42)
+    const buttonY = portrait ? barY + 95 : h - 42
+    this.start.setPosition(middle - 207, buttonY)
+    this.endless.setPosition(middle, buttonY)
+    this.shop.setPosition(middle + 207, buttonY)
+    this.walletIcon.setPosition(24, 24)
+    this.wallet.setPosition(40, 26)
     this.mute.setText(save.muted ? 'Звук: выкл' : 'Звук: вкл').setOrigin(1, 0).setPosition(w - 6, 4)
   }
 }

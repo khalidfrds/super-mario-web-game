@@ -18,6 +18,7 @@ export class BootScene extends Phaser.Scene {
     this.sky('skyBright', ['#0d0a2c', '#3a1466', '#d1306f'])
     this.glow()
     this.rain()
+    this.trails()
     this.facade()
     this.heart('heart', '#ff3b63')
     this.heart('heartOff', '#3a3358')
@@ -86,6 +87,24 @@ export class BootScene extends Phaser.Scene {
         c.bezierCurveTo(48 - 14 * size, 54 - 6 * size, 48 - 4 * size, 54 - 12 * size, 48, 54 - 30 * size)
         c.fill()
       }
+    })
+  }
+
+  /** Small shapes for the outfits of the shop */
+  private trails(): void {
+    this.canvas('flake', 32, 32, (c) => {
+      c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.lineCap = 'round'
+      for (let i = 0; i < 3; i++) {
+        const angle = i * Math.PI / 3
+        const x = Math.cos(angle) * 13; const y = Math.sin(angle) * 13
+        c.beginPath(); c.moveTo(16 - x, 16 - y); c.lineTo(16 + x, 16 + y); c.stroke()
+      }
+    })
+    this.canvas('spark', 32, 32, (c) => {
+      c.fillStyle = '#ffffff'
+      c.beginPath(); c.moveTo(16, 0)
+      for (const [x, y] of [[32, 16], [16, 32], [0, 16], [16, 0]]) { c.quadraticCurveTo(16, 16, x, y) }
+      c.fill()
     })
   }
 

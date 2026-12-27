@@ -1,14 +1,16 @@
 import Phaser from 'phaser'
 import { Cast, storyNinja } from './cast'
 import { City } from './city'
-import { CHASE, FINALE, LIGHT, NINJAS, RUN, STAR } from './config'
+import { CHASE, FINALE, LIGHT, NINJAS, RUN, STAR, type NinjaId } from './config'
 import { ThingView } from './enemies'
 import { Run, type Light, type Roof, type RunEvent, type Star, type Thing } from './run'
 import { cityShare, finishChapter, finishRun, learn, percent, save } from './save'
+import type { Skin } from './skins'
 import { sound } from './sound'
 import { CHAPTERS, type Chapter, type Line } from './story'
 import { Talk } from './talk'
 import { ViewScene } from './view'
+import { Trail, dress, rainbow, shimmer, wornBy } from './wardrobe'
 
 const STEP = 1 / 120
 const NINJA_SCALE = 0.4
@@ -23,7 +25,9 @@ export class GameScene extends ViewScene {
   private withTalk = false
   private cast: Cast | null = null
   private talk: Talk | null = null
-  private look = ''
+  private look: NinjaId = 'blue'
+  private skin: Skin | null = null
+  private trail!: Trail
   private bright = 0
   private mode: Mode = 'run'
   private city!: City
@@ -63,6 +67,7 @@ export class GameScene extends ViewScene {
     this.run = new Run(Math.random, this.chapter?.rules ?? null)
     this.mode = 'run'
     this.look = this.chapter ? storyNinja().id : save.ninja
+    this.skin = wornBy(this.look)
     this.cast = null
     this.talk = null
     this.bright = 0
@@ -78,7 +83,8 @@ export class GameScene extends ViewScene {
     this.city = new City(this)
     this.city.setGlow(this.glow)
     this.shadow = this.add.ellipse(0, 0, 54, 9, 0x000000, 0.4).setDepth(4)
-    this.ninja = this.add.image(0, 0, `ninja_${this.look}`, 1).setOrigin(0.62, 0.97).setScale(NINJA_SCALE).setDepth(10)
+    this.ninja = this.add.image(0, 0, dress(this, this.look, this.skin), 1).setOrigin(0.62, 0.97).setScale(NINJA_SCALE).setDepth(10)
+    this.trail = new Trail(this, this.skin, 8)
     this.sparks = this.add.particles(0, 0, 'glow', {
       speed: { min: 40, max: 190 }, lifespan: 420, scale: { start: 0.16, end: 0 }, tint: 0xffce68, blendMode: 'ADD', emitting: false
     }).setDepth(12)
@@ -315,7 +321,9 @@ export class GameScene extends ViewScene {
     } else {
       ninja.setFrame(3).setAngle(Phaser.Math.Clamp(run.vy * 0.018, -12, 14)).setScale(NINJA_SCALE * (run.vy < 0 ? 0.97 : 1), NINJA_SCALE * (run.vy < 0 ? 1.04 : 1))
     }
-    ninja.setAlpha(run.shield > 0 && !run.over && this.mode === 'run' && !run.finished && Math.floor(this.time.now / 80) % 2 === 0 ? 0.35 : 1)
+    ninja.setAlpha(run.shield > 0 && !run.over && this.mode === 'run' && !run.finished && Math.floor(this.time.now / 80) % 2 === 0 ? 0.35 : this.skin?.alpha ?? 1)
+    shimmer(ninja, this.skin, this.time.now)
+    if (this.mode === 'run' && !run.finished) { this.trail.update(ninja, this.time.now) }
     const under = run.roofs.find((r) => run.x > r.x && run.x < r.x + r.w && run.y <= r.y + 2)
     this.shadow.setVisible(Boolean(under))
     if (under) { this.shadow.setPosition(run.x, under.y + 3).setScale(Phaser.Math.Clamp(1 - (under.y - run.y) / 320, 0.3, 1)) }
@@ -355,7 +363,7 @@ export class GameScene extends ViewScene {
 
   private ghost(): void {
     const { ninja } = this
-    const color = NINJAS.find((n) => n.id === this.look)?.scarf ?? 0xffffff
+    const color = this.skin?.trail === 'rainbow' ? rainbow(this.time.now / 900, 0.8) : this.skin?.scarf ?? NINJAS.find((n) => n.id === this.look)?.scarf ?? 0xffffff
     const ghost = this.add.image(ninja.x, ninja.y, ninja.texture.key, ninja.frame.name).setOrigin(0.62, 0.97)
       .setScale(ninja.scaleX, ninja.scaleY).setAngle(ninja.angle).setTintFill(color).setAlpha(0.4).setDepth(8)
     this.tweens.add({ targets: ghost, alpha: 0, duration: 260, onComplete: () => { ghost.destroy() } })
@@ -512,7 +520,7 @@ export class GameScene extends ViewScene {
       sound.record()
       this.open(first ? 310 : 280, [
         { text: last ? 'Город снова светится!' : `Глава ${this.number + 1} пройдена!`, size: 26, y: first ? -108 : -92 },
-        { text: `+${this.run.lightCount} огоньков городу`, size: 19, y: first ? -68 : -52, color: '#ffd66e' },
+        { text: `+${this.run.lightCount} огоньков`, size: 19, y: first ? -68 : -52, color: '#ffd66e' },
         ...(first ? [{ text: 'Тень теперь твой друг:\nвыбери её в меню!', size: 18, y: -28, color: '#9fe8ff' }] : [])
       ], [
         { text: last ? 'В меню' : 'Дальше', color: 0x00f0ff, action: () => { this.onward() }, y: first ? 34 : 6 },
@@ -556,7 +564,7 @@ export class GameScene extends ViewScene {
       this.open(330, [
         { text: `${metres} м`, size: 46, y: -108 },
         { text: record ? 'Новый рекорд!' : `Рекорд ${save.best[save.ninja]} м`, size: 19, y: -70, color: record ? '#ffd66e' : '#cfc6ff' },
-        { text: `+${lightCount} огоньков городу`, size: 21, y: -32, color: '#ffd66e' },
+        { text: `+${lightCount} огоньков`, size: 21, y: -32, color: '#ffd66e' },
         { text: full ? 'Весь город снова светится!' : `Город светится на ${percent(cityShare())}`, size: 18, y: -4 }
       ], [
         { text: 'Ещё раз', color: 0x00f0ff, action: () => { this.onward() }, y: 48 },
