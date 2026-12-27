@@ -62,6 +62,10 @@ class Sound {
   perfect(): void { this.tone('sine', 1400, 420, 0.7, 0.24); this.tone('triangle', 1050, 2100, 0.25, 0.14) }
   warn(): void { this.tone('square', 780, 780, 0.06, 0.08); this.tone('square', 1040, 1040, 0.08, 0.08, 0.07) }
   hurt(): void { this.tone('sawtooth', 260, 70, 0.28, 0.24); this.hiss(0.16, 0.25, 1200, 200) }
+  /** Ink struck back, a strike on paper, a dustbin */
+  parry(): void { this.tone('square', 900, 1800, 0.09, 0.16); this.tone('triangle', 1500, 2400, 0.22, 0.2); this.hiss(0.09, 0.3, 5200, 2600) }
+  block(): void { this.hiss(0.07, 0.35, 1500, 700); this.tone('triangle', 200, 130, 0.09, 0.3) }
+  clang(): void { this.tone('square', 620, 260, 0.18, 0.14); this.tone('triangle', 940, 700, 0.35, 0.2); this.hiss(0.2, 0.4, 3600, 700) }
   splash(): void { this.hiss(0.22, 0.4, 900, 160); this.tone('sine', 320, 70, 0.2, 0.25) }
   /** A pencil on paper */
   scratch(): void { for (let i = 0; i < 5; i++) { this.hiss(0.09, 0.16, 3200 + (i % 2) * 1600, 4200 - (i % 2) * 1200, i * 0.11) } }

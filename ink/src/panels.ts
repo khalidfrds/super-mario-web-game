@@ -18,6 +18,8 @@ export interface Panel {
   /** A new pencil lies here: all strength back */
   pencil?: number
   gift?: boolean
+  /** Dustbins to throw */
+  bins?: number[]
   /** Foes answer less often */
   gentle?: boolean
   before: Line[]; after: Line[]
@@ -38,7 +40,7 @@ export const PAGE: Panel[] = [
     exits: [{ side: 'right', to: 1 }]
   },
   {
-    picture: 'alley', column: 1, row: 0, start: 90,
+    picture: 'alley', column: 1, row: 0, start: 90, bins: [330],
     waves: [
       { foes: [{ kind: 'normal', x: 600 }, { kind: 'small', x: 820 }] },
       { foes: [{ kind: 'small', x: 120 }, { kind: 'small', x: 900 }, { kind: 'normal', x: 760 }] }
@@ -50,17 +52,18 @@ export const PAGE: Panel[] = [
   },
   {
     picture: 'roofs', column: 1, row: 1, start: 850,
-    waves: [{ foes: [{ kind: 'normal', x: 690 }] }, { foes: [{ kind: 'normal', x: 230 }, { kind: 'small', x: 90 }], afterBridge: true }],
+    waves: [{ foes: [{ kind: 'normal', x: 690 }] }, { foes: [{ kind: 'thrower', x: 240 }] }, { foes: [{ kind: 'normal', x: 230 }, { kind: 'small', x: 90 }], afterBridge: true }],
     gap: [400, 590],
     before: [{ who: 'note', text: 'А тут художник бросил рисовать на полпути.' }],
     after: [{ who: 'hero', text: 'Два кадра на выбор. Куда прыгаем?' }],
     exits: [{ side: 'left', to: 3, sign: 'Драка: больше очков' }, { side: 'down', to: 4, sign: 'Тихий кадр: новый карандаш' }]
   },
   {
-    picture: 'fight', column: 0, row: 1, start: 900,
+    picture: 'fight', column: 0, row: 1, start: 900, bins: [560],
     waves: [
-      { foes: [{ kind: 'small', x: 640 }, { kind: 'small', x: 300 }, { kind: 'normal', x: 500 }] },
-      { foes: [{ kind: 'big', x: 260 }, { kind: 'normal', x: 860 }] }
+      { foes: [{ kind: 'small', x: 640 }, { kind: 'shield', x: 420 }] },
+      { foes: [{ kind: 'big', x: 260 }, { kind: 'thrower', x: 880 }] },
+      { foes: [{ kind: 'shield', x: 140 }, { kind: 'normal', x: 860 }] }
     ],
     before: [{ who: 'hero', text: 'Красный кадр. Ничего хорошего это не значит.' }],
     after: [{ who: 'hero', text: 'Фух. Большого я точно рисовал на математике.' }],
@@ -68,14 +71,14 @@ export const PAGE: Panel[] = [
   },
   {
     picture: 'door', column: 1, row: 2, start: 860,
-    waves: [{ foes: [{ kind: 'small', x: 330 }, { kind: 'normal', x: 200 }] }],
+    waves: [{ foes: [{ kind: 'small', x: 560 }, { kind: 'shield', x: 260 }] }],
     pencil: 520,
     before: [{ who: 'note', text: 'Тихий кадр. Почти.' }],
     after: [{ who: 'hero', text: 'Тут вся стена в моих старых рисунках. Я про них совсем забыл.' }],
     exits: [{ side: 'left', to: 5 }]
   },
   {
-    picture: 'boss', column: 0, row: 2, start: 860,
+    picture: 'boss', column: 0, row: 2, start: 860, bins: [640],
     waves: [{ foes: [{ kind: 'boss', x: 300 }] }],
     before: [
       { who: 'blot', text: 'Узнаёшь меня? Твой самый первый рисунок!' },

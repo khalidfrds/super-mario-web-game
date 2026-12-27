@@ -7,7 +7,7 @@ import { Fight, REST, type Carry, type FightEvent } from './fight'
 import { Hud } from './hud'
 import { Page } from './page'
 import { PAGE, type Exit, type Who } from './panels'
-import { finishPage, learn, save } from './save'
+import { buzz, finishPage, freshPads, learn, save, store } from './save'
 import { sound } from './sound'
 import { Style } from './style'
 import { Talk } from './talk'
@@ -26,6 +26,7 @@ export class GameScene extends ViewScene {
   private hero!: HeroActor; private foes = new Map<number, FoeActor>(); private hazards!: Hazards; private effects!: Effects
   private controls!: Controls; private hud!: Hud; private talk!: Talk
   private ui!: Phaser.GameObjects.Container; private cards!: Phaser.GameObjects.Container; private mist!: Phaser.GameObjects.Rectangle
+  private pads!: Phaser.GameObjects.Container; private saving = false
   private pencil!: Phaser.GameObjects.Graphics; private arrow!: Phaser.GameObjects.Graphics
   /** The villain on stage before the fight starts */
   private guest: Phaser.GameObjects.Sprite | null = null
@@ -37,12 +38,12 @@ export class GameScene extends ViewScene {
 
   create(): void {
     this.index = 0; this.mode = 'talk'; this.foes = new Map(); this.guest = null; this.paused = false; this.redraw = null; this.exit = null
-    this.left = 0; this.freeze = 0; this.lesson = 0; this.hinted = false
+    this.left = 0; this.freeze = 0; this.lesson = 0; this.hinted = false; this.balled = false; this.tipAt = 0; this.saving = false
     this.carry = { hp: HERO.hp, ink: 0, gifts: [] }
     this.style = new Style(save.master)
     this.page = new Page(this, PAGE)
     this.mist = this.add.rectangle(0, 0, 10, 10, 0x1a3bff, 0).setOrigin(0)
-    const pads = this.add.container(0, 0)
+    this.pads = this.add.container(0, 0)
     this.ui = this.add.container(0, 0)
     this.cards = this.add.container(0, 0)
     this.arrow = this.add.graphics()
@@ -52,7 +53,7 @@ export class GameScene extends ViewScene {
     this.hero = new HeroActor(this, this.page.cast)
     this.effects = new Effects(this, this.page.cast)
     this.hud = new Hud(this, this.ui, () => { this.pause() })
-    this.controls = new Controls(this, pads)
+    this.controls = new Controls(this, this.pads)
     this.talk = new Talk(this, this.ui, (who) => this.mouth(who))
     this.input.on('pointerdown', (_p: unknown, over: unknown[]) => { sound.unlock(); if (this.mode === 'talk' && over.length === 0 && !this.paused) { this.talk.next() } })
     const key = (event: KeyboardEvent): void => {
@@ -114,6 +115,7 @@ export class GameScene extends ViewScene {
     this.controls.enable(true)
     sound.heat = this.boss ? 2 : 1
     if (this.index === 0 && learn('strike')) { this.hud.hint(isTouch() ? 'Веди пальцем слева, бей кнопкой УДАР' : 'Стрелки: идти и прыгать, J: удар, K: рывок, L: супер', 5) }
+    if (this.index === 1 && learn('lift')) { this.hud.hint(isTouch() ? 'Левый палец вверх + УДАР: подбрось врага и бей в воздухе' : 'I: подбрось врага, потом J: бей в воздухе', 5) }
     if (this.boss) { this.hud.hint('Клякса устаёт после атаки. Тогда и бей!', 4) }
   }
 
@@ -280,18 +282,65 @@ export class GameScene extends ViewScene {
   }
 
   private pause(): void {
+    if (this.saving) { this.closeSettings(); return }
     if (this.paused || this.mode === 'over' || this.mode === 'end' || this.mode === 'cards' || this.mode === 'fly') { return }
     this.paused = true
     sound.stop()
     this.controls.enable(false)
+    this.pauseWindow()
+  }
+
+  private pauseWindow(): void {
     this.window(() => {
       this.shade(0.6)
       this.menuList('ПАУЗА', '', [
         ['ДАЛЬШЕ', YELLOW, () => { this.closeWindow(); this.paused = false; sound.play(); this.controls.enable(this.mode !== 'talk') }],
         [save.muted ? 'ЗВУК: НЕТ' : 'ЗВУК: ДА', 0xffffff, () => { sound.toggle(); this.redraw?.() }],
+        ...(isTouch() ? [['КНОПКИ', 0xffffff, () => { this.settings() }] as [string, number, () => void]] : []),
         ['В МЕНЮ', PAPER, () => { this.scene.start('Menu') }]
       ])
     })
+  }
+
+  /** The buttons get the size and the place that fit the hand */
+  private settings(): void {
+    this.saving = true
+    this.controls.edit(true)
+    this.children.bringToTop(this.pads)
+    this.window(() => {
+      const { w, portrait } = this.view
+      const s = portrait ? 1.35 : 1
+      this.shade(0.72)
+      this.cards.add(this.label('Перетащи кнопки туда, где удобно', 24 * s, '#ffffff', HAND).setPosition(w / 2, portrait ? 60 : 24))
+      const change = (what: 'size' | 'alpha', by: number, low: number, high: number) => (): void => {
+        save.pads[what] = Math.round(Math.max(low, Math.min(high, save.pads[what] + by)) * 100) / 100
+        sound.tap()
+        this.controls.layout()
+      }
+      const items: [string, number, () => void][] = [
+        ['МЕНЬШЕ', 0xffffff, change('size', -0.1, 0.7, 1.4)], ['БОЛЬШЕ', 0xffffff, change('size', 0.1, 0.7, 1.4)],
+        ['БЛЕДНЕЕ', 0xffffff, change('alpha', -0.15, 0.2, 1)], ['ЯРЧЕ', 0xffffff, change('alpha', 0.15, 0.2, 1)],
+        ...(typeof navigator.vibrate === 'function' ? [[save.buzz ? 'ДРОЖЬ: ДА' : 'ДРОЖЬ: НЕТ', PAPER, () => { save.buzz = !save.buzz; buzz(40); this.redraw?.() }] as [string, number, () => void]] : []),
+        ['СБРОС', PAPER, () => { save.pads = freshPads(); sound.tap(); this.controls.layout() }],
+        ['ГОТОВО', YELLOW, () => { this.closeSettings() }]
+      ]
+      const rows = portrait ? 3 : 2
+      const columns = Math.ceil(items.length / rows)
+      const wide = Math.min(170 * s, (w - 30) / columns - 10)
+      items.forEach(([name, color, action], i) => {
+        this.cards.add(this.button(name, wide, color, action, portrait ? 15 : 11.5, 38 * s)
+          .setPosition(w / 2 + (i % columns - (columns - 1) / 2) * (wide + 10), (portrait ? 120 : 62) + Math.floor(i / columns) * 48 * s))
+      })
+    })
+  }
+
+  private closeSettings(): void {
+    this.saving = false
+    this.controls.edit(false)
+    store()
+    sound.tap()
+    this.children.moveBelow(this.pads as unknown as Phaser.GameObjects.GameObject, this.ui as unknown as Phaser.GameObjects.GameObject)
+    this.pauseWindow()
   }
 
   private lost(): void {
@@ -363,7 +412,8 @@ export class GameScene extends ViewScene {
     const { fight } = this
     if (this.mode === 'fly') { return }
     const input = this.mode === 'fight' || this.mode === 'go' ? this.controls.take() : REST
-    if (this.freeze === 0 || input.hit || input.dodge || input.jump || input.super) {
+    const pressed = input.hit || input.lift || input.dodge || input.jump || input.super
+    if (this.freeze === 0 || pressed) {
       // The first swings of all are slower, so there is time to read the hint
       const lazy = this.lesson > 0 && fight.foes.some((f) => f.state === 'wind') ? 0.4 : 1
       if (this.freeze === 0 && this.mode !== 'talk' && this.mode !== 'cards') { this.left += dt * lazy }
@@ -371,11 +421,11 @@ export class GameScene extends ViewScene {
       let first = true
       while (this.left >= STEP || (first && this.freeze > 0)) {
         this.left = Math.max(0, this.left - STEP)
-        events = events.concat(fight.step(STEP, first ? input : { ...REST, move: input.move }))
+        events = events.concat(fight.step(STEP, first ? input : { ...REST, move: input.move, hold: input.hold }))
         first = false
       }
       // A press between two steps must not be lost
-      if (first && (input.hit || input.dodge || input.jump || input.super)) { events = fight.step(STEP, input); this.left -= STEP }
+      if (first && pressed) { events = fight.step(STEP, input); this.left -= STEP }
       this.style.step(dt, events)
       for (const event of events) { this.react(event) }
     }
@@ -399,12 +449,14 @@ export class GameScene extends ViewScene {
         // The hero stays in front of everybody
         this.page.cast.bringToTop(this.hero.sprite)
       }
-      actor.update(dt, clock, FOES[foe.kind].wind * (save.master ? MASTER.wind : 1))
+      actor.update(dt, clock, FOES[foe.kind].wind * (save.master ? MASTER.wind : 1), foe.kind === 'thrower' || fight.bossCasts)
       if (foe.burn > 0 && Math.random() < dt * 22) { this.effects.flame(foe.x, actor.height) }
       if (foe.state === 'draw' && !actor.known && Math.random() < dt * 30) { this.effects.splash(foe.x + (Math.random() - 0.5) * 70, actor.height * foe.time, 1) }
     }
     for (const [id, actor] of this.foes) { if (!fight.foes.some((f) => f.id === id)) { actor.destroy(); this.foes.delete(id) } }
-    this.hazards.update(fight.drops, fight.waves)
+    this.hazards.update(fight.drops, fight.waves, fight.balls, fight.bins, clock)
+    this.controls.setAction(fight.action)
+    this.tips()
     if (hero.state === 'drawing') { this.page.drawBridge(this.index, Math.min(1, hero.time), hero.face) }
     this.pencil.clear()
     if (fight.pencil !== null && fight.panel.pencil) { this.drawPencil(fight.pencil, 34 + Math.sin(clock * 4) * 7) }
@@ -445,15 +497,16 @@ export class GameScene extends ViewScene {
       case 'dodge': sound.dodge(); effects.puff(hero.x, 9); break
       case 'struck': {
         const actor = this.foes.get(event.foe.id)
-        const strong = event.how === 'super' ? 3 : event.how === 3 ? 2 : event.how === 2 || event.how === 'air' || event.how === 'wave' ? 1 : 0
+        const strong = event.how === 'super' || event.how === 'heavy' || event.how === 'bin' || event.how === 'ball' ? 3 : event.how === 3 || event.how === 'lift' ? 2 : event.how === 2 || event.how === 'air' || event.how === 'wave' ? 1 : 0
         const power = Math.max(strong, event.damage >= 4 ? 3 : 0)
         const height = Math.max(40, event.foe.y + (actor?.height ?? 160) * 0.55)
         const x = event.foe.x - Math.sign(event.foe.x - hero.x) * 24
         actor?.hit(0.6 + power * 0.4)
         sound.strike(power)
+        if (power >= 2) { buzz(power >= 3 ? 45 : 22) }
         effects.star(x, height, 34 + power * 13, power >= 2 ? 0xff4b3a : YELLOW)
         effects.splash(event.foe.x, height, 4 + power * 5)
-        if (power >= 2) { effects.shout(event.foe.x, height + 110) }
+        if (power >= 2) { effects.shout(event.foe.x, height + 110, event.how === 'lift' ? 'ОПА!' : undefined) }
         this.freeze = Math.max(this.freeze, [0.035, 0.05, 0.09, 0.12][power])
         this.page.shake([1.5, 3, 8, 12][power])
         break
@@ -466,7 +519,32 @@ export class GameScene extends ViewScene {
       case 'drawn':
         if (this.index === 0 && event.foe.id === 1) { this.lesson = learn('dodge') ? 2 : 0 }
         break
+      case 'charge': sound.charge(); buzz(15); effects.ring(hero.x, 100, YELLOW, 90, 300); break
+      case 'heavy': sound.dodge(); effects.puff(hero.x, 9); break
+      case 'take': sound.land(); effects.puff(hero.x, 5); break
+      case 'throw': sound.swing(); break
+      case 'smash': sound.clang(); buzz(30); this.page.shake(8); effects.scraps(event.x, 20, 14); effects.shout(event.x, 120, 'ДЗЫНЬ!', 0xd3dae8, 30); break
+      case 'cast': sound.splash(); effects.splash(event.foe.x + event.foe.face * 60, 95, 5); break
+      case 'parry':
+        sound.parry()
+        buzz(35)
+        this.freeze = Math.max(this.freeze, 0.09)
+        this.page.shake(6)
+        effects.star(event.x, 95, 52, 0x6fd3ff)
+        effects.shout(event.x, 210, 'ОТБИЛ!', 0x6fd3ff, 34)
+        break
+      case 'blocked': {
+        const x = event.foe.x + event.foe.face * 46
+        sound.block()
+        effects.star(x, 90, 26, 0xffffff)
+        effects.scraps(x, 90, 3)
+        this.page.shake(2)
+        if (this.clock > this.tipAt) { this.tipAt = this.clock + 5; this.hud.hint(isTouch() ? 'Щит! Держи УДАР и отпусти, или рывком за спину' : 'Щит! Держи J и отпусти, или рывком за спину: K', 3) }
+        break
+      }
+      case 'broken': sound.tear(); effects.scraps(event.foe.x, 90, 28); effects.shout(event.foe.x, 320, 'ЩИТ В КЛОЧЬЯ!', 0xffffff, 30); break
       case 'perfect':
+        buzz(30)
         this.lesson = 0
         sound.perfect()
         effects.ring(hero.x, 90, 0x6fd3ff, 260, 520)
@@ -477,6 +555,7 @@ export class GameScene extends ViewScene {
       case 'super': sound.charge(); effects.ring(hero.x, 110, YELLOW, 130, 450); break
       case 'slam':
         sound.slam()
+        buzz(90)
         this.page.shake(20)
         effects.ring(hero.x, 20, 0xffffff, HERO.super.reach, 420)
         effects.ring(hero.x, 20, YELLOW, HERO.super.reach * 0.7, 420)
@@ -487,6 +566,7 @@ export class GameScene extends ViewScene {
       case 'hurt':
         if (this.lesson > 0) { this.lesson -= 1 }
         sound.hurt()
+        buzz(60)
         this.page.shake(9)
         effects.shout(hero.x, 230, 'ОЙ!', 0xff5a4d, 32)
         this.freeze = 0.08
@@ -515,6 +595,16 @@ export class GameScene extends ViewScene {
     }
     this.gapHint()
   }
+
+  private tipAt = 0
+  /** Tells about a new thing when it is there for the first time */
+  private tips(): void {
+    if (this.mode !== 'fight') { return }
+    const { fight } = this
+    if (fight.action === 'take' && learn('bin', 1)) { this.hud.hint(isTouch() ? 'Возьми бак той же кнопкой и кинь во врагов' : 'J: возьми бак и кинь во врагов', 4) }
+    if (fight.balls.some((b) => !b.mine) && !this.balled) { this.balled = true; if (learn('ball')) { this.hud.hint('Чернила летят! Ударь по ним, когда они рядом', 3.5) } }
+  }
+  private balled = false
 
   private gapHint(): void {
     if (this.fight.panel.gap && !this.fight.bridge && this.fight.foes.every((f) => f.state === 'dead') && this.fight.time > 3 && !this.hinted) {

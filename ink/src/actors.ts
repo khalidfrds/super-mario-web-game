@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { DROP, FOE, FOES, HERO, PANEL, SERIES } from './config'
-import type { Drop, Foe, Hero, Wave } from './fight'
+import type { Ball, Bin, Drop, Foe, Hero, Wave } from './fight'
 import { INK, type ViewScene } from './view'
 
 const Y = (height: number): number => PANEL.floor - height
@@ -33,6 +33,20 @@ export class HeroActor {
       const punch = Math.max(0, 1 - Math.abs(hero.time - SERIES[hero.blow].hit) / 0.09)
       sx = 1 + punch * 0.09; sy = 1 - punch * 0.05
       if (hero.blow === 3) { angle = hero.face * Phaser.Math.Linear(-24, 26, Math.min(1, hero.time / 0.22)) }
+    } else if (hero.state === 'charge') {
+      // The pencil goes back and trembles
+      const share = Math.min(1, hero.time / HERO.heavy.full)
+      frame = POSE.blows[3]
+      angle = -hero.face * (12 + share * 30) + Math.sin(time * 60) * share * 2
+      sx = 1 - share * 0.05
+    } else if (hero.state === 'heavy') {
+      frame = POSE.blows[3]
+      angle = hero.face * Phaser.Math.Linear(-42, 34, Math.min(1, hero.time / 0.14))
+      sx = 1.12
+    } else if (hero.state === 'lift') {
+      frame = POSE.blows[1]
+      lift = Math.sin(Math.min(1, hero.time / HERO.lift.time) * Math.PI) * 26
+      sy = 1.09; sx = 0.95; angle = -hero.face * 8
     } else if (hero.state === 'air') { frame = POSE.air; angle = hero.face * 14 } else if (hero.state === 'dodge') { frame = POSE.slide; sx = 1.12; sy = 0.86 } else if (hero.state === 'super') {
       const down = hero.time > HERO.super.hit
       frame = down ? POSE.blows[3] : POSE.super
@@ -52,9 +66,9 @@ export class HeroActor {
     sprite.setFrame(frame).setFlipX(hero.face < 0).setAngle(angle).setPosition(hero.x, Y(hero.y + lift))
       .setScale(HERO_SIZE * sx * (0.5 + sunk / 2), HERO_SIZE * sy * (0.5 + sunk / 2))
       .setAlpha(sunk * (hero.shield > 0 && hero.state !== 'super' && hero.state !== 'hurt' && Math.floor(time * 16) % 2 ? 0.45 : 1))
-    if (charged) { sprite.setTint(0xffe27a) } else { sprite.clearTint() }
+    if (hero.state === 'charge' && hero.time > HERO.heavy.full && Math.floor(time * 18) % 2) { sprite.setTintFill(0xfff3b0) } else if (charged) { sprite.setTint(0xffe27a) } else { sprite.clearTint() }
     this.shadow.setVisible(hero.y >= 0).setPosition(hero.x, Y(-3)).setScale(1 - Math.min(0.6, (hero.y + lift) / 400))
-    if ((hero.state === 'dodge' || hero.state === 'super') && time > this.ghostAt) { this.ghostAt = time + 0.045; this.ghost() }
+    if ((hero.state === 'dodge' || hero.state === 'super' || hero.state === 'heavy') && time > this.ghostAt) { this.ghostAt = time + 0.045; this.ghost() }
   }
 
   private ghost(): void {
@@ -66,11 +80,17 @@ export class HeroActor {
   }
 }
 
+/** Where the head is in every pose of the scribble, from the middle of the feet */
+const HEADS = [[-66, 258], [-75, 254], [-60, 234], [-70, 234], [82, 250]]
+
 export class FoeActor {
   readonly sprite: Phaser.GameObjects.Sprite
   private readonly shadow: Phaser.GameObjects.Ellipse
   private readonly sign: Phaser.GameObjects.Text
   private readonly bar: Phaser.GameObjects.Graphics
+  /** A shield or a hat, and the ball in the raised fist */
+  private readonly thing: Phaser.GameObjects.Image | null = null
+  private readonly ball: Phaser.GameObjects.Image | null = null
   readonly boss: boolean
   readonly size: number
   private flash = 0; private kick = 0
@@ -84,14 +104,19 @@ export class FoeActor {
     this.sprite = scene.add.sprite(0, 0, this.boss ? 'blot' : 'scribble', 0).setOrigin(0.5, this.boss ? 428 / 440 : 368 / 380)
     this.sign = scene.label('!', this.boss ? 58 : 42, '#ff2d20').setStroke('#ffffff', 10).setVisible(false)
     this.bar = scene.add.graphics()
-    layer.add([this.shadow, this.sprite, this.bar, this.sign])
+    layer.add([this.shadow, this.sprite])
+    if (foe.kind === 'shield') { this.thing = scene.add.image(0, 0, 'shield').setScale(0.88) }
+    if (foe.kind === 'thrower') { this.thing = scene.add.image(0, 0, 'hat').setOrigin(0.5, 0.72).setScale(0.72) }
+    if (foe.kind === 'thrower' || this.boss) { this.ball = scene.add.image(0, 0, 'ball').setVisible(false) }
+    for (const part of [this.thing, this.ball]) { if (part) { layer.add(part) } }
+    layer.add([this.bar, this.sign])
   }
 
   get height(): number { return (this.boss ? 400 : 330) * this.size }
 
   hit(power: number): void { this.flash = 0.08; this.kick = power }
 
-  update(dt: number, time: number, wind: number): void {
+  update(dt: number, time: number, wind: number, casts: boolean): void {
     const { foe, sprite, size } = this
     this.flash = Math.max(0, this.flash - dt)
     this.kick = Math.max(0, this.kick - dt * 7)
@@ -134,11 +159,31 @@ export class FoeActor {
     // The drawings look to the left
     sprite.setFrame(frame).setFlipX(foe.face > 0).setAngle(angle).setAlpha(alpha).setPosition(foe.x + shift, Y(foe.y + lift))
       .setScale(size * sx * (1 + this.kick * 0.1), size * sy * (1 - this.kick * 0.1))
+    this.carry(frame, time, casts ? Math.min(1, foe.time / wind) : 0)
     if (this.flash > 0) { sprite.setTintFill(0xffffff) } else if (foe.burn > 0) { sprite.setTint(Math.floor(time * 14) % 2 ? 0xff9a4a : 0xffd08a) } else { sprite.clearTint() }
     this.shadow.setPosition(foe.x, Y(-3)).setVisible(foe.y >= 0 && foe.state !== 'draw' && frame !== 5)
     const alarm = foe.state === 'wind'
     this.sign.setVisible(alarm).setPosition(foe.x, Y(this.height + 20)).setScale(1 + Math.sin(time * 26) * 0.12)
     this.strength(alarm)
+  }
+
+  private carry(frame: number, time: number, ball: number): void {
+    const { foe, sprite, thing } = this
+    // The drawing looks to the left, so a foe that looks right is its mirror
+    const side = foe.face > 0 ? -1 : 1
+    if (foe.kind === 'shield' && thing) {
+      const open = foe.state === 'strike' || foe.state === 'rest' || foe.state === 'hurt' || foe.state === 'fly'
+      thing.setVisible(foe.guard && frame !== 5).setAlpha(sprite.alpha * (foe.state === 'draw' ? Math.min(1, foe.time) : 1)).setFlipX(foe.face > 0)
+        .setPosition(foe.x + foe.face * (open ? -26 : 46), Y(foe.y + (open ? 58 : 74 + Math.sin(time * 9) * 2))).setAngle(open ? -foe.face * 38 : foe.face * 4)
+    } else if (thing) {
+      const head = HEADS[frame] as [number, number] | undefined
+      const turn = Phaser.Math.DegToRad(sprite.angle)
+      const [x, y] = head ? [head[0] * side * sprite.scaleX, -(head[1] + 34) * sprite.scaleY] : [0, 0]
+      thing.setVisible(Boolean(head) && (foe.state !== 'draw' || foe.time > 0.8)).setAlpha(sprite.alpha).setFlipX(foe.face > 0).setAngle(sprite.angle + side * -12)
+        .setPosition(sprite.x + x * Math.cos(turn) - y * Math.sin(turn), sprite.y + x * Math.sin(turn) + y * Math.cos(turn))
+    }
+    this.ball?.setVisible(foe.state === 'wind' && ball > 0).setScale(ball * (this.boss ? 1.25 : 0.72)).setAngle(time * 260)
+      .setPosition(foe.x - foe.face * (this.boss ? -86 : 62), Y(this.boss ? 150 : 158))
   }
 
   /** How much of a scribble is left; the boss has his own line above */
@@ -153,7 +198,7 @@ export class FoeActor {
     bar.fillStyle(0xff3b30).fillRect(foe.x - w / 2, y, w * foe.hp / full, 6)
   }
 
-  destroy(): void { for (const part of [this.sprite, this.shadow, this.sign, this.bar]) { part.destroy() } }
+  destroy(): void { for (const part of [this.sprite, this.shadow, this.sign, this.bar, this.thing, this.ball]) { part?.destroy() } }
 }
 
 /** Falling ink and flying waves */
@@ -166,19 +211,32 @@ export class Hazards {
     layer.add(this.g)
   }
 
-  update(drops: Drop[], waves: Wave[]): void {
+  /** Everything that lies, is carried or flies */
+  private move(id: number, key: string, x: number, height: number, angle: number, scale: number): void {
+    const image = this.images.get(id) ?? this.add(id, key)
+    image.setPosition(x, Y(height)).setAngle(angle).setScale(scale)
+  }
+
+  update(drops: Drop[], waves: Wave[], balls: Ball[], bins: Bin[], time: number): void {
     const { g } = this
     g.clear()
+    for (const ball of balls) {
+      const size = ball.big ? 1.25 : 0.72
+      g.fillStyle(INK, 0.35).fillEllipse(ball.x, Y(-4), 60 * size, 12)
+      g.fillStyle(ball.mine ? 0xffc81e : 0x8d4dff, 0.45).fillTriangle(ball.x, Y(ball.y + 26 * size), ball.x, Y(ball.y - 26 * size), ball.x - Math.sign(ball.vx) * 90 * size, Y(ball.y))
+      this.move(ball.id, 'ball', ball.x, ball.y, time * 520 * Math.sign(ball.vx), size)
+    }
+    for (const bin of bins) { this.move(bin.id, 'bin', bin.x, bin.y + (bin.state === 'flying' ? 0 : 34), bin.state === 'flying' ? time * 900 * Math.sign(bin.vx) : bin.state === 'held' ? Math.sin(time * 14) * 5 : 0, 0.64) }
     for (const drop of drops) {
       if (drop.time < 0) { continue }
       const share = Math.min(1, drop.time / DROP.warn)
       g.fillStyle(0xb48cff, 0.25 + share * 0.35).fillEllipse(drop.x, Y(-4), DROP.half * 2 * share, 20 * share)
       g.lineStyle(4, 0xff2d20, 0.9).strokeEllipse(drop.x, Y(-4), DROP.half * 2, 22)
-      const image = this.images.get(drop.id) ?? this.addDrop(drop.id)
+      const image = this.images.get(drop.id) ?? this.add(drop.id, 'drop')
       const fall = Math.max(0, (drop.time - DROP.warn) / DROP.fall)
       image.setPosition(drop.x, Phaser.Math.Linear(24 + Math.sin(drop.time * 30) * 3, PANEL.floor - 30, fall * fall)).setScale(0.6 + share * 0.7)
     }
-    for (const [id, image] of this.images) { if (!drops.some((d) => d.id === id)) { image.destroy(); this.images.delete(id) } }
+    for (const [id, image] of this.images) { if (![...drops, ...balls, ...bins].some((d) => d.id === id)) { image.destroy(); this.images.delete(id) } }
     for (const wave of waves) {
       const fade = 1 - Math.abs(wave.x - wave.from) / 640
       for (const [size, color] of [[1, INK], [0.86, 0x8d4dff], [0.55, 0xd9c2ff]] as const) {
@@ -192,8 +250,8 @@ export class Hazards {
     }
   }
 
-  private addDrop(id: number): Phaser.GameObjects.Image {
-    const image = this.scene.add.image(0, 0, 'drop')
+  private add(id: number, key: string): Phaser.GameObjects.Image {
+    const image = this.scene.add.image(0, 0, key)
     this.layer.add(image)
     this.images.set(id, image)
     return image
