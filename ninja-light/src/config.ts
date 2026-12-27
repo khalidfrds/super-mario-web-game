@@ -27,8 +27,22 @@ export const ROOF = { highest: -90, lowest: 60, maxStep: 80 }
 export const THING = {
   vent: { halfWidth: 26, height: 40 },
   robot: { halfWidth: 22, height: 96 },
-  drone: { halfWidth: 7, height: 250, flight: 215 }
+  drone: { halfWidth: 7, height: 250 },
+  /** Harmless itself, its star is the danger */
+  rival: { halfWidth: 20, height: 84 }
 } as const
+
+export const ENEMY = {
+  /** Seconds before the meeting when an enemy notices the ninja */
+  notice: 1.15, alert: 0.3,
+  walk: 38, patrol: 42, charge: 120, swingAt: 170,
+  droneFlight: 215, droneSway: 34, beamOn: 1.15, beamOff: 0.8, beamWarn: 0.3,
+  rivalNotice: 1.6, aim: 0.5, starSpeed: 250, starHeight: 42, starRadius: 11,
+  /** Falling onto a robot from this far above its feet switches it off */
+  stompAbove: 58, bounce: 620
+}
+
+export const STAR = { start: 3, most: 5, perLights: 25, speed: 760, range: 680, cooldown: 0.25, life: 0.9, reward: 5 }
 
 export const LIGHT = { radius: 34, forFullGlow: 240 }
 

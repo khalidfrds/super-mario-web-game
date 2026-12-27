@@ -1,14 +1,14 @@
 import Phaser from 'phaser'
 import { City } from './city'
-import { LIGHT, NINJAS, RUN, THING } from './config'
-import { Run, type Light, type Roof, type RunEvent, type Thing } from './run'
-import { cityShare, finishRun, percent, save } from './save'
+import { LIGHT, NINJAS, RUN, STAR } from './config'
+import { ThingView } from './enemies'
+import { Run, type Light, type Roof, type RunEvent, type Star, type Thing } from './run'
+import { cityShare, finishRun, learn, percent, save } from './save'
 import { sound } from './sound'
 import { ViewScene } from './view'
 
 const STEP = 1 / 120
 const NINJA_SCALE = 0.4
-const LEARNING_RUNS = 3
 type Mode = 'run' | 'pause' | 'over'
 type RoofView = { wall: Phaser.GameObjects.TileSprite; lights: Phaser.GameObjects.TileSprite; edge: Phaser.GameObjects.Rectangle; halo: Phaser.GameObjects.Rectangle }
 
@@ -21,7 +21,8 @@ export class GameScene extends ViewScene {
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter
   private roofs = new Map<number, RoofView>()
-  private things = new Map<number, Phaser.GameObjects.Container>()
+  private things = new Map<number, ThingView>()
+  private stars = new Map<number, Phaser.GameObjects.Image>()
   private flames = new Map<number, Phaser.GameObjects.Image>()
   private metres!: Phaser.GameObjects.Text
   private best!: Phaser.GameObjects.Text
@@ -31,9 +32,11 @@ export class GameScene extends ViewScene {
   private pauseIcon!: Phaser.GameObjects.Graphics
   private dashIcon!: Phaser.GameObjects.Graphics
   private dashLabel!: Phaser.GameObjects.Text
+  private starIcon!: Phaser.GameObjects.Image
+  private starCount!: Phaser.GameObjects.Text
   private hint!: Phaser.GameObjects.Text
   private panel: Phaser.GameObjects.Container | null = null
-  private jump = false; private hold = false; private dash = false; private jumpPointer = -1
+  private jump = false; private hold = false; private dash = false; private star = false; private jumpPointer = -1
   private rest = 0; private glow = 0; private startGlow = 0; private ghostAt = 0; private slow = 0; private overAt = 0
   private cameraY = 0; private taught = new Set<string>(); private hintUntil = 0; private passed = false
 
@@ -42,9 +45,9 @@ export class GameScene extends ViewScene {
   create(): void {
     this.run = new Run()
     this.mode = 'run'
-    this.roofs.clear(); this.things.clear(); this.flames.clear(); this.taught.clear()
+    this.roofs.clear(); this.things.clear(); this.stars.clear(); this.flames.clear(); this.taught.clear()
     this.panel = null
-    this.jump = this.hold = this.dash = false
+    this.jump = this.hold = this.dash = this.star = false
     this.jumpPointer = -1
     this.rest = this.ghostAt = this.slow = this.cameraY = this.hintUntil = 0
     this.passed = false
@@ -69,7 +72,7 @@ export class GameScene extends ViewScene {
     this.sync(0)
   }
 
-  // ---- Controls: a tap jumps, the round button dashes
+  // ---- Controls: a tap jumps, the round buttons dash and throw
 
   private listen(): void {
     this.input.addPointer(2)
@@ -79,8 +82,13 @@ export class GameScene extends ViewScene {
       const x = pointer.x / this.view.ratio
       const y = pointer.y / this.view.ratio
       if (x > this.view.w - 64 && y < 64) { this.pause(); return }
-      const button = this.dashSpot()
-      if (Phaser.Math.Distance.Between(x, y, button.x, button.y) < button.r + 22) { this.dash = true; return }
+      const { r, dash, star, y: buttonY } = this.buttons()
+      const toDash = Phaser.Math.Distance.Between(x, y, dash, buttonY)
+      const toStar = Phaser.Math.Distance.Between(x, y, star, buttonY)
+      if (Math.min(toDash, toStar) < r + 20) {
+        if (toDash < toStar) { this.dash = true } else { this.star = true }
+        return
+      }
       this.jump = this.hold = true
       this.jumpPointer = pointer.id
     })
@@ -90,6 +98,7 @@ export class GameScene extends ViewScene {
 
     const jumpKeys = ['Space', 'ArrowUp', 'KeyW']
     const dashKeys = ['ShiftLeft', 'ShiftRight', 'ArrowRight', 'KeyD', 'KeyX']
+    const starKeys = ['KeyF', 'KeyJ', 'ArrowDown', 'KeyS']
     this.input.keyboard?.addCapture('SPACE,UP,DOWN,LEFT,RIGHT')
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       if (event.repeat) { return }
@@ -99,6 +108,7 @@ export class GameScene extends ViewScene {
       if (this.mode === 'run') {
         if (jumpKeys.includes(event.code)) { this.jump = this.hold = true }
         if (dashKeys.includes(event.code)) { this.dash = true }
+        if (starKeys.includes(event.code)) { this.star = true }
       } else if (event.code === 'Space' || event.code === 'Enter') {
         if (this.mode === 'pause') { this.resumeRun() } else if (this.time.now > this.overAt + 700) { this.scene.restart() }
       }
@@ -117,9 +127,10 @@ export class GameScene extends ViewScene {
     })
   }
 
-  private dashSpot(): { x: number; y: number; r: number } {
+  /** Both buttons are under the left thumb, the rest of the screen jumps */
+  private buttons(): { r: number; y: number; dash: number; star: number } {
     const r = this.view.portrait ? 54 : 40
-    return { x: r + 22, y: this.view.h - r - (this.view.portrait ? 60 : 16), r }
+    return { r, y: this.view.h - r - (this.view.portrait ? 60 : 16), dash: r + 22, star: r * 3 + 46 }
   }
 
   // ---- The loop
@@ -132,8 +143,8 @@ export class GameScene extends ViewScene {
       this.rest += Math.min(delta / 1000, 0.05) * (this.slow > 0 ? 0.35 : 1)
       while (this.rest >= STEP && !this.run.over) {
         this.rest -= STEP
-        const events = this.run.step(STEP, { jump: this.jump, hold: this.hold, dash: this.dash })
-        this.jump = this.dash = false
+        const events = this.run.step(STEP, { jump: this.jump, hold: this.hold, dash: this.dash, star: this.star })
+        this.jump = this.dash = this.star = false
         for (const event of events) { this.show(event) }
       }
     }
@@ -152,6 +163,12 @@ export class GameScene extends ViewScene {
       case 'double': sound.double(); this.sparks.explode(8, x, y - 6); break
       case 'dash': sound.dash(); this.dust.explode(10, x - 20, y - 34); break
       case 'land': sound.land(); this.dust.explode(7, x, y); break
+      case 'throw': sound.throw(); break
+      case 'aim': case 'alert': sound.alert(); break
+      case 'block': sound.clang(); this.sparks.explode(10, x + 14, y - 42); break
+      case 'reload': this.tweens.add({ targets: this.starIcon, scale: { from: 0.75, to: 0.5 }, duration: 260 }); break
+      case 'stomp': this.shake(0.005); this.dust.explode(12, x, y); break
+      case 'beaten': this.beaten(event.thing); break
       case 'light': sound.light(); this.sparks.explode(7, event.light.x, event.light.y); this.takeLight(event.light); break
       case 'roof': this.lightRoof(event.roof); break
       case 'hit': sound.hit(); this.shake(0.012); this.slow = 0.35; break
@@ -159,6 +176,15 @@ export class GameScene extends ViewScene {
       case 'rescue': this.sparks.explode(16, x, y - 30); break
       case 'over': this.finish(); break
     }
+  }
+
+  /** The Shadow's spell breaks: lights fly out and the enemy stops */
+  private beaten(thing: Thing): void {
+    const y = thing.y - (thing.kind === 'drone' ? thing.lift : 50)
+    sound.clang()
+    this.sparks.explode(24, thing.x, y)
+    const plus = this.label(`+${STAR.reward}`, 24, '#ffd66e').setScrollFactor(1).setPosition(thing.x, y - 40).setDepth(20).setShadow(0, 2, '#000000', 4)
+    this.tweens.add({ targets: plus, y: y - 100, alpha: 0, duration: 900, onComplete: () => { plus.destroy() } })
   }
 
   private shake(power: number): void { this.cameras.main.shake(220, power) }
@@ -187,7 +213,13 @@ export class GameScene extends ViewScene {
     this.cameras.main.setScroll(run.x - view.ninja, this.cameraY - view.ground)
 
     this.match(this.roofs, run.roofs, (roof) => this.makeRoof(roof), (v) => { Object.values(v).forEach((o) => { o.destroy() }) })
-    this.match(this.things, run.things, (thing) => this.makeThing(thing), (v) => { v.destroy() })
+    this.match(this.things, run.things, (thing) => new ThingView(this, thing, this.label('!', 34, '#ff4a5e')), (v) => { v.destroy() })
+    for (const thing of run.things) { this.things.get(thing.id)?.update(thing, thing.x - run.x, this.time.now) }
+    this.match(this.stars, run.stars, (star) => this.makeStar(star), (v) => { v.destroy() })
+    for (const star of run.stars) {
+      const picture = this.stars.get(star.id)?.setPosition(star.x, star.y)
+      if (star.mine) { picture?.setAngle(this.time.now * 1.4) }
+    }
     this.match(this.flames, run.lights.filter((l) => !l.taken), (light) =>
       this.add.image(light.x, light.y, 'light').setScale(0.62).setDepth(6), (v) => { v.destroy() })
     const beat = Math.sin(this.time.now / 170)
@@ -235,25 +267,10 @@ export class GameScene extends ViewScene {
     }
   }
 
-  private makeThing(thing: Thing): Phaser.GameObjects.Container {
-    const box = this.add.container(thing.x, thing.y).setDepth(5)
-    if (thing.kind === 'vent') {
-      box.add(this.add.image(0, 2, 'vent').setOrigin(0.5, 1).setDisplaySize(68, 48))
-    } else if (thing.kind === 'robot') {
-      box.add([
-        this.add.image(0, -50, 'glow').setTint(0xff5a3c).setAlpha(0.28).setDisplaySize(190, 190),
-        this.add.image(4, 3, 'robot').setOrigin(0.5, 1).setScale(0.33)
-      ])
-      this.tweens.add({ targets: box, scaleY: 1.03, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.InOut' })
-    } else {
-      const fly = -THING.drone.flight
-      const beam = this.add.rectangle(0, fly + 20, 7, -fly - 20, 0xff3b5c).setOrigin(0.5, 0)
-      const halo = this.add.rectangle(0, fly + 20, 26, -fly - 20, 0xff2040, 0.25).setOrigin(0.5, 0)
-      const spot = this.add.ellipse(0, 2, 48, 11, 0xff3b5c, 0.55)
-      box.add([halo, beam, spot, this.add.image(0, fly, 'drone').setScale(0.42)])
-      this.tweens.add({ targets: [halo, spot], alpha: 0.45, duration: 180, yoyo: true, repeat: -1 })
-    }
-    return box
+  private makeStar(star: Star): Phaser.GameObjects.Image {
+    return star.mine
+      ? this.add.image(star.x, star.y, 'star').setScale(0.42).setDepth(11)
+      : this.add.image(star.x, star.y, 'rivalStar').setScale(0.62).setDepth(11)
   }
 
   private ghost(): void {
@@ -276,6 +293,8 @@ export class GameScene extends ViewScene {
     this.pauseIcon = top(this.add.graphics())
     this.dashIcon = top(this.add.graphics())
     this.dashLabel = top(this.label('РЫВОК', 15))
+    this.starIcon = top(this.add.image(0, 0, 'star')).setScale(0.5)
+    this.starCount = top(this.label('', 17)).setShadow(0, 1, '#000000', 3)
     this.hint = top(this.label('', 26)).setShadow(0, 2, '#000000', 6, true, true).setAlpha(0)
   }
 
@@ -304,12 +323,20 @@ export class GameScene extends ViewScene {
     this.countIcon.setPosition(this.count.x - this.count.width - 18, this.count.y - 2)
     this.hearts.forEach((heart, i) => { heart.setTexture(i < run.hearts ? 'heart' : 'heartOff') })
 
-    const { x, y, r } = this.dashSpot()
+    const { r, y, dash: x, star } = this.buttons()
     const ready = 1 - run.dashWait / RUN.dashCooldown
     this.dashIcon.clear().fillStyle(0x160c38, 0.6).fillCircle(x, y, r).lineStyle(4, 0x5a5290, 0.8).strokeCircle(x, y, r)
       .lineStyle(5, ready >= 1 ? 0x00f0ff : 0x8f87c9).beginPath()
       .arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, ready)).strokePath()
     this.dashLabel.setPosition(x, y).setAlpha(ready >= 1 ? 1 : 0.45)
+    // The ring shows how close the next star is
+    const armed = run.starsLeft > 0
+    const next = run.starsLeft >= STAR.most ? 1 : (run.lightCount % STAR.perLights) / STAR.perLights
+    this.dashIcon.fillStyle(0x160c38, 0.6).fillCircle(star, y, r).lineStyle(4, 0x5a5290, 0.8).strokeCircle(star, y, r)
+      .lineStyle(5, 0xffd66e).beginPath().arc(star, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, next)).strokePath()
+      .fillStyle(armed ? 0xff2e63 : 0x3a3358).fillCircle(star + r * 0.72, y - r * 0.72, 14)
+    this.starIcon.setPosition(star, y).setAlpha(armed ? 1 : 0.35)
+    this.starCount.setPosition(star + r * 0.72, y - r * 0.72).setText(String(run.starsLeft))
 
     this.teach()
     this.hint.setAlpha(this.run.time < this.hintUntil && this.mode === 'run' ? 1 : 0)
@@ -320,19 +347,25 @@ export class GameScene extends ViewScene {
     this.hintUntil = this.run.time + seconds
   }
 
-  /** Short lessons, only in the first runs and only when the thing is in sight */
+  /** Short lessons: each is shown in two runs, when the thing is in sight */
   private teach(): void {
-    if (save.runs >= LEARNING_RUNS || this.mode !== 'run') { return }
+    if (this.mode !== 'run') { return }
     const run = this.run
     const touch = this.sys.game.device.input.touch
     const once = (key: string, text: string): void => {
       if (this.taught.has(key)) { return }
       this.taught.add(key)
-      this.say(text, 2.2)
+      if (learn(key)) { this.say(text, 2.2) }
     }
     if (run.x > 120) { once('start', touch ? 'Нажми на экран — прыжок' : 'Пробел — прыжок') }
-    const next = run.things.find((t) => t.x > run.x)
-    if (!next || next.x - run.x > run.speed * 1.3) { return }
+    const next = run.things.find((t) => t.x > run.x && t.mood !== 'off' && t.mood !== 'gone')
+    if (!next || next.x - run.x > run.speed * 1.6) { return }
+    if (next.kind === 'rival') { once('rival', 'Прыгай через сюрикен!'); return }
+    if (next.x - run.x > run.speed * 1.3) { return }
+    if (next.kind === 'robot' && this.taught.has('rival') && run.starsLeft > 0) {
+      once('star', touch ? 'Кидай сюрикен!' : 'F — кинуть сюрикен')
+      return
+    }
     if (next.kind === 'robot') { once('robot', touch ? 'Робот! Нажми дважды' : 'Робот! Пробел дважды') }
     if (next.kind === 'drone') { once('drone', touch ? 'Луч! Жми РЫВОК' : 'Луч! Shift — рывок') }
   }
@@ -357,7 +390,7 @@ export class GameScene extends ViewScene {
     this.panel?.destroy()
     this.panel = null
     this.tweens.resumeAll()
-    this.jump = this.dash = this.hold = false
+    this.jump = this.dash = this.star = this.hold = false
     this.mode = 'run'
     sound.play()
   }

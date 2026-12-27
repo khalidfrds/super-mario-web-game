@@ -1,8 +1,9 @@
 """Cuts the drawings in art/ into game textures in src/assets/. Needs Pillow and numpy.
 
-Run from the project folder: python3 tools/build_art.py
+Run from the project folder: python3 tools/build_art.py, or only a part: python3 tools/build_art.py enemies
 """
 import random
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -40,11 +41,44 @@ def ninja(source, name):
     save(out, name)
 
 
-# ---- Enemies face the runner
-def cast():
-    sheet = Image.open(ART / 'cast.webp').convert('RGBA')
-    for name, box in (('drone', (44, 214, 271, 406)), ('robot', (271, 270, 564, 620))):
-        save(sheet.crop(box).transpose(Image.FLIP_LEFT_RIGHT), name)
+# ---- Enemies: poses on equal frames, turned to face the runner
+def poses(source, name, size, anchor, cells, rim=None):
+    """cells: (box of the pose, x of the head or body, y of the ground line, boxes to wipe)"""
+    sheet = Image.open(ART / source).convert('RGBA')
+    width, height = size
+    out = Image.new('RGBA', (width * len(cells), height))
+    for i, (box, middle, ground, wipe) in enumerate(cells):
+        part = sheet.copy()
+        for area in wipe:
+            part.paste((0, 0, 0, 0), area)
+        part = part.crop(box)
+        frame = Image.new('RGBA', size)
+        frame.paste(part, (anchor[0] - (middle - box[0]), anchor[1] - (ground - box[1])))
+        if rim:
+            edge = Image.new('RGBA', size, rim + (255,))
+            edge.putalpha(frame.getchannel('A').filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(0.8)))
+            frame = Image.alpha_composite(edge, frame)
+        out.paste(frame.transpose(Image.FLIP_LEFT_RIGHT), (i * width, 0))
+    save(out, name)
+
+
+def enemies():
+    # Walk, walk, run, swing, switched off. The club of the runner and the arm behind it share a few columns
+    poses('robots.webp', 'robot', (300, 392), (150, 386), [
+        ((30, 245, 290, 600), 150, 592, []), ((295, 245, 546, 600), 408, 592, []),
+        ((548, 260, 820, 600), 715, 592, [(806, 200, 830, 335)]),
+        ((806, 208, 1056, 600), 955, 592, [(800, 335, 819, 500)]), ((1068, 350, 1316, 615), 1195, 609, [])])
+    # Calm, angry, broken
+    poses('drones.webp', 'drone', (490, 400), (245, 200), [
+        ((12, 190, 441, 575), 257, 375, []), ((443, 190, 866, 575), 688, 375, []), ((866, 180, 1310, 575), 1118, 375, [])])
+    # Run, run, jump, throw
+    poses('rival.webp', 'rival', (310, 292), (205, 280), [
+        ((28, 270, 298, 546), 225, 541, []), ((340, 270, 612, 546), 533, 540, []),
+        ((655, 220, 932, 502), 842, 488, []), ((932, 270, 1213, 546), 1123, 541, [])], (190, 120, 255))
+    rival = Image.open(ART / 'rival.webp').convert('RGBA').crop((1214, 346, 1314, 414))
+    save(rival.transpose(Image.FLIP_LEFT_RIGHT), 'rivalStar')
+    star = Image.open(ART / 'items.webp').convert('RGBA').crop((46, 274, 268, 496))
+    save(star.resize((112, 112), Image.LANCZOS), 'star')
 
 
 # ---- City: houses without sky, windows off, and windows as separate layers
@@ -134,7 +168,7 @@ def city():
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    ninja('ninja_blue.webp', 'ninja_blue')
-    ninja('ninja_red.webp', 'ninja_red')
-    cast()
-    city()
+    parts = {'ninjas': lambda: (ninja('ninja_blue.webp', 'ninja_blue'), ninja('ninja_red.webp', 'ninja_red')),
+             'enemies': enemies, 'city': city}
+    for part in sys.argv[1:] or parts:
+        parts[part]()

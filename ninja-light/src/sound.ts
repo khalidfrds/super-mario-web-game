@@ -56,6 +56,9 @@ class Sound {
   land(): void { this.hiss(0.06, 0.12, 500, 200) }
   hit(): void { this.tone('sawtooth', 240, 60, 0.32, 0.25); this.hiss(0.2, 0.25, 1200, 200) }
   fall(): void { this.tone('triangle', 520, 90, 0.5, 0.3) }
+  throw(): void { this.hiss(0.16, 0.25, 2600, 6500) }
+  clang(): void { this.tone('square', 1250, 620, 0.12, 0.13); this.tone('triangle', 1900, 1500, 0.25, 0.14); this.hiss(0.12, 0.2, 5000, 1500) }
+  alert(): void { this.tone('square', 620, 620, 0.07, 0.1); this.tone('square', 880, 880, 0.1, 0.1, 0.08) }
   /** Lights in a row climb a scale */
   light(): void {
     const now = this.context?.currentTime ?? 0

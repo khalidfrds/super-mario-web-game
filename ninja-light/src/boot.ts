@@ -4,6 +4,11 @@ import latin from '@fontsource/russo-one/files/russo-one-latin-400-normal.woff2'
 
 const pictures = import.meta.glob<string>('./assets/*.webp', { eager: true, import: 'default', query: '?url' })
 
+/** Pictures with several poses: size of one pose, the same as in tools/build_art.py */
+const FRAMES: Record<string, [number, number]> = {
+  ninja_blue: [330, 270], ninja_red: [330, 270], robot: [300, 392], drone: [490, 400], rival: [310, 292]
+}
+
 /** Loads the pictures and draws the small textures. */
 export class BootScene extends Phaser.Scene {
   constructor() { super('Boot') }
@@ -30,8 +35,9 @@ export class BootScene extends Phaser.Scene {
       const image = new Image()
       image.src = url
       await image.decode()
-      if (key.startsWith('ninja')) {
-        this.textures.addSpriteSheet(key, image, { frameWidth: 330, frameHeight: 270 })
+      const frame = FRAMES[key]
+      if (frame) {
+        this.textures.addSpriteSheet(key, image, { frameWidth: frame[0], frameHeight: frame[1] })
       } else {
         this.textures.addImage(key, image)
       }
