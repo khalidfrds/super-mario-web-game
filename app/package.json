@@ -1,0 +1,18 @@
+{
+  "name": "our-games",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource/russo-one": "5.0.20",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "typescript": "5.4.2",
+    "vite": "5.2.0"
+  }
+}

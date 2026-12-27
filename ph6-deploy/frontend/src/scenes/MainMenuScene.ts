@@ -3,6 +3,7 @@
 
 import Phaser from 'phaser'
 import { loadGame, getBestScore } from '../data/storage'
+import { goToHub, hasHub } from '../hub'
 import { addPrimaryButton, addTextButton } from '../objects/buttons'
 import {
   canGoFullscreen,
@@ -26,6 +27,9 @@ import {
   HUD_FONT_SIZE,
   LEADERBOARD_BUTTON_TEXT,
   FULLSCREEN_TEXT,
+  HUB_TEXT,
+  HUB_X,
+  HUB_Y,
   HOME_SCREEN_NOTE
 } from '../data/gameConfig'
 
@@ -65,6 +69,10 @@ export class MainMenuScene extends Phaser.Scene {
     rows.forEach(([label, action], i) => {
       addTextButton(this, MENU_TITLE_X, MENU_ROW_Y + i * MENU_ROW_HEIGHT, label, action)
     })
+
+    if (hasHub()) {
+      addTextButton(this, HUB_X, HUB_Y, HUB_TEXT, goToHub).setOrigin(0, 0)
+    }
 
     if (this.registry.get('isMobile') && !canGoFullscreen() && !isInstalledApp()) {
       this.addNote(MENU_NOTE_Y, HOME_SCREEN_NOTE)

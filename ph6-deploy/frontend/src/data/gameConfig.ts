@@ -702,6 +702,9 @@ export const SAVE_V1_CASTLE_INDEX = 2
 export const BEST_STORAGE_KEY = 'bestScore'
 export const NEW_RECORD_TEXT = 'NEW RECORD!'
 export const FULLSCREEN_TEXT = 'FULL SCREEN'
+export const HUB_TEXT = '< ALL GAMES'
+export const HUB_X = 12
+export const HUB_Y = 10
 export const HOME_SCREEN_NOTE = 'For full screen: Share > Add to Home Screen'
 
 // Boss
