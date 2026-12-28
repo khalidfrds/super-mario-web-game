@@ -1,8 +1,9 @@
 // src/objects/Koopa.ts
-// Koopa enemy: patrol, stomp→shell, kick→shell_sliding
+// Hermit crab in a kettle: patrol, stomp→shell, kick→shell_sliding
 
 import Phaser from 'phaser'
 import { KoopaState } from '../types'
+import { standBody } from './sprites'
 import {
   KOOPA_SPEED_PATROL,
   KOOPA_SPEED_SHELL,
@@ -13,6 +14,7 @@ import {
   TILE_SIZE,
   DIRECTION_LEFT,
   DIRECTION_RIGHT,
+  ART_SCALE,
   FULL_ALPHA,
   KOOPA_SHELL_GRACE_MS,
   KOOPA_SHELL_CONTACT_GRACE_MS
@@ -26,20 +28,20 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
   private shellGraceTimer: number = 0
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'barnacle_move1')
+    super(scene, x, y, 'crab')
 
     this.startX = x
     this.startY = y
 
+    this.setScale(ART_SCALE)
     scene.add.existing(this)
     scene.physics.add.existing(this)
 
-    const body = this.body as Phaser.Physics.Arcade.Body
-    body.setSize(KOOPA_W, KOOPA_H, true)
+    standBody(this, KOOPA_W, KOOPA_H)
 
     // Start patrolling left
     this.setVelocityX(-KOOPA_SPEED_PATROL)
-    this.play('koopa_walk')
+    this.play('crab_walk')
   }
 
   getState(): KoopaState {
@@ -120,11 +122,9 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
     if (this.currentState === 'patrolling') {
       this.currentState = 'in_shell'
       this.shellGraceTimer = KOOPA_SHELL_GRACE_MS
-      this.play('koopa_shell')
+      this.stop().setFrame(2)
       this.setVelocityX(0)
-
-      const body = this.body as Phaser.Physics.Arcade.Body
-      body.setSize(KOOPA_SHELL_W, KOOPA_SHELL_H, true)
+      standBody(this, KOOPA_SHELL_W, KOOPA_SHELL_H)
     }
   }
 
@@ -143,11 +143,9 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
   forceIntoShell(): void {
     if (this.currentState === 'patrolling') {
       this.currentState = 'in_shell'
-      this.play('koopa_shell')
+      this.stop().setFrame(2)
       this.setVelocityX(0)
-
-      const body = this.body as Phaser.Physics.Arcade.Body
-      body.setSize(KOOPA_SHELL_W, KOOPA_SHELL_H, true)
+      standBody(this, KOOPA_SHELL_W, KOOPA_SHELL_H)
     }
   }
 
@@ -166,8 +164,8 @@ export class Koopa extends Phaser.Physics.Arcade.Sprite {
 
     const body = this.body as Phaser.Physics.Arcade.Body
     body.enable = true
-    body.setSize(KOOPA_W, KOOPA_H, true)
+    standBody(this, KOOPA_W, KOOPA_H)
 
-    this.play('koopa_walk')
+    this.play('crab_walk')
   }
 }

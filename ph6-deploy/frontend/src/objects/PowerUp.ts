@@ -1,5 +1,5 @@
 // src/objects/PowerUp.ts
-// Mushroom, fire flower and star: idle → emerging → moving → collected
+// Acorn (grow), pepper (fire) and firefly (star power): idle → emerging → moving → collected
 // Reverses on wall (blocked.left/right), falls off edges.
 
 import Phaser from 'phaser'
@@ -12,16 +12,14 @@ import {
   MUSHROOM_SPEED,
   DIRECTION_LEFT,
   DIRECTION_RIGHT,
-  FLOWER_TEXTURE,
-  STAR_TEXTURE,
   STAR_BOUNCE_VELOCITY,
   QUESTION_BLOCK_W
 } from '../data/gameConfig'
 
 const TEXTURES: Record<PowerUpKind, string> = {
-  mushroom: 'mushroomRed',
-  flower: FLOWER_TEXTURE,
-  star: STAR_TEXTURE
+  mushroom: 'acorn',
+  flower: 'pepper',
+  star: 'firefly'
 }
 
 export class PowerUp extends Phaser.Physics.Arcade.Sprite {

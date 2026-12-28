@@ -3,20 +3,21 @@
 
 import Phaser from 'phaser'
 import { SnakeState } from '../types'
+import { standBody } from './sprites'
 import {
-  SNAKE_TEXTURE,
-  SNAKE_HIDDEN_TEXTURE,
   SNAKE_BODY_W,
   SNAKE_BODY_H,
   SNAKE_TRIGGER_DISTANCE,
   SNAKE_WARN_MS,
   SNAKE_UP_MS,
+  SNAKE_HISS_MS,
   SNAKE_REST_MS,
   SNAKE_SHAKE_PX,
   SNAKE_SHAKE_MS,
   GOOMBA_DEATH_DELAY_MS,
   GAME_HEIGHT,
   TILE_SIZE,
+  ART_SCALE,
   CENTER_ORIGIN,
   FULL_ALPHA
 } from '../data/gameConfig'
@@ -27,8 +28,9 @@ export class Snake extends Phaser.Physics.Arcade.Sprite {
   private readonly homeX: number
 
   constructor(scene: Phaser.Scene, x: number) {
-    super(scene, x, GAME_HEIGHT - TILE_SIZE, SNAKE_HIDDEN_TEXTURE)
+    super(scene, x, GAME_HEIGHT - TILE_SIZE, 'snake')
     this.homeX = x
+    this.setScale(ART_SCALE)
     scene.add.existing(this)
     scene.physics.add.existing(this)
     this.setOrigin(CENTER_ORIGIN, 1)
@@ -55,6 +57,7 @@ export class Snake extends Phaser.Physics.Arcade.Sprite {
         }
         break
       case 'up':
+        this.setFrame(this.timer > SNAKE_HISS_MS ? 1 : 2)
         if (this.timer <= 0) { this.enter('hidden', SNAKE_REST_MS) }
         break
     }
@@ -63,7 +66,7 @@ export class Snake extends Phaser.Physics.Arcade.Sprite {
   stomp(): void {
     if (this.currentState !== 'up') { return }
     this.enter('dead', 0)
-    this.setScale(1, 0.3)
+    this.setScale(ART_SCALE, ART_SCALE * 0.3)
     this.scene.time.delayedCall(GOOMBA_DEATH_DELAY_MS, () => {
       if (this.currentState === 'dead') { this.setActive(false).setVisible(false) }
     })
@@ -76,7 +79,7 @@ export class Snake extends Phaser.Physics.Arcade.Sprite {
 
   resetEnemy(): void {
     this.setPosition(this.homeX, GAME_HEIGHT - TILE_SIZE)
-    this.setActive(true).setVisible(true).setScale(1).setAlpha(FULL_ALPHA)
+    this.setActive(true).setVisible(true).setScale(ART_SCALE).setAlpha(FULL_ALPHA)
     // The enemies group turns gravity on when the snake is added to it
     const body = this.body as Phaser.Physics.Arcade.Body
     body.setAllowGravity(false)
@@ -87,10 +90,8 @@ export class Snake extends Phaser.Physics.Arcade.Sprite {
   private enter(state: SnakeState, ms: number): void {
     this.currentState = state
     this.timer = ms
-    this.setTexture(state === 'up' || state === 'dead' ? SNAKE_TEXTURE : SNAKE_HIDDEN_TEXTURE)
-    const body = this.body as Phaser.Physics.Arcade.Body
-    body.setSize(SNAKE_BODY_W, SNAKE_BODY_H, false)
-    body.setOffset((this.width - SNAKE_BODY_W) * CENTER_ORIGIN, this.height - SNAKE_BODY_H)
-    body.enable = state === 'up'
+    this.setFrame(state === 'up' || state === 'dead' ? 1 : 0)
+    standBody(this, SNAKE_BODY_W, SNAKE_BODY_H)
+    this.body!.enable = state === 'up'
   }
 }

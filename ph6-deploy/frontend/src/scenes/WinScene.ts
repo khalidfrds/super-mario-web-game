@@ -3,12 +3,12 @@
 // Tech contract section 4.1–4.5, 6.3
 
 import Phaser from 'phaser'
+import { addPicture, addText, setupCamera } from '../objects/ui'
 import { getBestScore } from '../data/storage'
 import { resetGameState } from '../data/GameState'
 import {
   GAME_WIDTH,
   GAME_HEIGHT,
-  UI_BG_COLOR,
   UI_TEXT_COLOR,
   UI_ACCENT_COLOR,
   SUCCESS_COLOR,
@@ -19,6 +19,10 @@ import {
   SCENE_INFO_LINE_HEIGHT,
   CENTER_ORIGIN,
   WIN_TITLE_Y,
+  MENU_X,
+  BEST_TEXT,
+  SCORE_TEXT,
+  LIVES_TEXT,
   SCENE_LINE_OFFSET_2,
   SCENE_LINE_OFFSET_3,
   WIN_INPUT_WIDTH,
@@ -58,72 +62,38 @@ export class WinScene extends Phaser.Scene {
   create(data: WinData): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
 
-    this.cameras.main.setBackgroundColor(UI_BG_COLOR)
+    setupCamera(this)
+    addPicture(this, 'screenWin')
     this.isSubmitting = false
 
-    const centerX = GAME_WIDTH * CENTER_ORIGIN
+    const centerX = MENU_X
     const titleY = WIN_TITLE_Y
 
     // Let the name field receive letters that the game uses as controls
     this.input.keyboard?.disableGlobalCapture()
 
     // Tech contract 4.1 step 2: render victory message
-    this.add.text(
-      centerX,
-      titleY,
-      'YOU WIN!',
-      {
-        fontSize: SCENE_TITLE_FONT_SIZE + 'px',
-        color: SUCCESS_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN)
+    addText(this, centerX, titleY, 'Победа!', SCENE_TITLE_FONT_SIZE, SUCCESS_COLOR)
 
-    this.add.text(centerX, titleY + SCENE_INFO_LINE_HEIGHT, data.isRecord ? NEW_RECORD_TEXT : 'Best: ' + getBestScore(), {
-      fontSize: SCENE_INFO_FONT_SIZE + 'px', color: UI_TEXT_COLOR
-    }).setOrigin(CENTER_ORIGIN)
+    addText(this, centerX, titleY + SCENE_INFO_LINE_HEIGHT, data.isRecord ? NEW_RECORD_TEXT : BEST_TEXT + getBestScore(), SCENE_INFO_FONT_SIZE)
 
     // Tech contract 4.1 step 3: render final score
-    this.add.text(
-      centerX,
-      titleY + SCENE_INFO_LINE_HEIGHT * SCENE_LINE_OFFSET_2,
-      'Final Score: ' + data.score.toString(),
-      {
-        fontSize: SCENE_INFO_FONT_SIZE + 'px',
-        color: UI_ACCENT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
+    addText(this, centerX, titleY + SCENE_INFO_LINE_HEIGHT * SCENE_LINE_OFFSET_2, SCORE_TEXT + data.score.toString(), SCENE_INFO_FONT_SIZE, UI_ACCENT_COLOR)
 
     // Tech contract 4.1 step 4: render remaining lives
-    this.add.text(
-      centerX,
-      titleY + SCENE_INFO_LINE_HEIGHT * SCENE_LINE_OFFSET_3,
-      'Lives Remaining: ' + data.lives.toString(),
-      {
-        fontSize: SCENE_INFO_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
+    addText(this, centerX, titleY + SCENE_INFO_LINE_HEIGHT * SCENE_LINE_OFFSET_3, LIVES_TEXT + data.lives.toString(), SCENE_INFO_FONT_SIZE)
 
     // Tech contract 4.1 step 5: render player name input via DOM element
     const inputY = titleY + SCENE_INFO_LINE_HEIGHT * WIN_SUBMIT_BUTTON_Y_OFFSET - SCENE_INFO_LINE_HEIGHT
 
     // Label
-    this.add.text(
-      centerX,
-      inputY - WIN_INPUT_HEIGHT,
-      'Enter your name:',
-      {
-        fontSize: WIN_INPUT_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
+    addText(this, centerX, inputY - WIN_INPUT_HEIGHT, 'Как тебя зовут?', WIN_INPUT_FONT_SIZE)
 
     // DOM input element
     this.inputElement = document.createElement('input')
     this.inputElement.type = 'text'
     this.inputElement.maxLength = WIN_INPUT_MAX_LENGTH
-    this.inputElement.placeholder = 'Player'
+    this.inputElement.placeholder = 'Игрок'
     this.inputElement.style.cssText =
       'position:absolute;' +
       'width:' + WIN_INPUT_WIDTH + 'px;' +
@@ -144,27 +114,10 @@ export class WinScene extends Phaser.Scene {
     // Tech contract 4.1 step 6: render Submit action
     const submitBtnY = titleY + SCENE_INFO_LINE_HEIGHT * WIN_SUBMIT_BUTTON_Y_OFFSET
 
-    const submitText = this.add.text(
-      centerX,
-      submitBtnY,
-      SUBMIT_BUTTON_TEXT,
-      {
-        fontSize: SCENE_BUTTON_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN).setInteractive({ useHandCursor: true })
+    const submitText = addText(this, centerX, submitBtnY, SUBMIT_BUTTON_TEXT, SCENE_BUTTON_FONT_SIZE).setInteractive({ useHandCursor: true })
 
     // Status text (below submit button)
-    const statusText = this.add.text(
-      centerX,
-      submitBtnY + SCENE_INFO_LINE_HEIGHT,
-      '',
-      {
-        fontSize: WIN_INPUT_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
+    const statusText = addText(this, centerX, submitBtnY + SCENE_INFO_LINE_HEIGHT, '', WIN_INPUT_FONT_SIZE)
 
     submitText.on('pointerover', () => {
       if (!this.isSubmitting) { submitText.setColor(UI_ACCENT_COLOR) }
@@ -180,16 +133,7 @@ export class WinScene extends Phaser.Scene {
     // Play Again button (always available)
     const playAgainY = titleY + SCENE_INFO_LINE_HEIGHT * WIN_LEADERBOARD_BUTTON_Y_OFFSET
 
-    const playAgainText = this.add.text(
-      centerX,
-      playAgainY,
-      PLAY_AGAIN_TEXT,
-      {
-        fontSize: WIN_INPUT_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN).setInteractive({ useHandCursor: true })
+    const playAgainText = addText(this, centerX, playAgainY, PLAY_AGAIN_TEXT, WIN_INPUT_FONT_SIZE).setInteractive({ useHandCursor: true })
 
     playAgainText.on('pointerover', () => { playAgainText.setColor(UI_ACCENT_COLOR) })
     playAgainText.on('pointerout', () => { playAgainText.setColor(UI_TEXT_COLOR) })
@@ -233,7 +177,7 @@ export class WinScene extends Phaser.Scene {
 
     // Tech contract 4.2 step 4: guard empty name — edge case 5.2
     if (trimmedName.length === 0) {
-      statusText.setText('Please enter a name')
+      statusText.setText('Напиши своё имя')
       statusText.setColor(DANGER_COLOR)
       return
     }

@@ -5,7 +5,9 @@ export interface PlatformData {
   x: number
   y: number
   width: number
+  // First part of the texture name: grass, stone, sand, snow or castle
   tileType: string
+  frame: number
 }
 
 export interface EnemyData {

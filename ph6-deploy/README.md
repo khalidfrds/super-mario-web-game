@@ -1,6 +1,7 @@
-# 🎮 Super Mario Web Game
+# 🎮 Енот Тоша (Tosha the Raccoon)
 
 A browser-based 2D platformer built with **Phaser 3 + TypeScript + Vite**.  
+An original hero and world: Tosha the raccoon, angry burrs, hermit crabs in kettles and King Bolotnik the toad.  
 5 levels · Enemies · Power-ups · Leaderboard · Desktop + Mobile.
 
 ---
@@ -13,6 +14,8 @@ super-mario-game/
   backend/    — Express API + SQLite leaderboard
   contracts/  — Game & tech contracts (frozen)
 ```
+
+The drawings are in `art/`. `python3 tools/build_art.py` cuts them into `frontend/public/assets/sprites` and makes the icons and the cover.
 
 ---
 

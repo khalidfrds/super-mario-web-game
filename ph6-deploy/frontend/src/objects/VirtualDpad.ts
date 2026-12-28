@@ -3,6 +3,9 @@
 
 import Phaser from 'phaser'
 import {
+  GAME_WIDTH,
+  GAME_HEIGHT,
+  RENDER_SCALE,
   VIRTUAL_BTN_SIZE,
   VIRTUAL_BTN_MARGIN,
   UI_INSET_X,
@@ -52,7 +55,7 @@ export class VirtualDpad {
     // Enable up to 4 simultaneous touch points
     scene.input.addPointer(3)
 
-    const bottom = scene.scale.height - VIRTUAL_BTN_MARGIN_BOTTOM
+    const bottom = GAME_HEIGHT - VIRTUAL_BTN_MARGIN_BOTTOM
 
     // LEFT button
     const leftX = UI_INSET_X + VIRTUAL_BTN_MARGIN + VIRTUAL_BTN_HALF
@@ -63,7 +66,7 @@ export class VirtualDpad {
       .setDepth(VIRTUAL_BTN_DEPTH)
 
     this.leftLabel = scene.add
-      .text(leftX, leftY, '\u25C0', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000' })
+      .text(leftX, leftY, '\u25C0', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000', resolution: RENDER_SCALE })
       .setOrigin(CENTER_ORIGIN)
       .setScrollFactor(0)
       .setDepth(DPAD_LABEL_DEPTH)
@@ -82,7 +85,7 @@ export class VirtualDpad {
       .setDepth(VIRTUAL_BTN_DEPTH)
 
     this.rightLabel = scene.add
-      .text(rightX, rightY, '\u25B6', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000' })
+      .text(rightX, rightY, '\u25B6', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000', resolution: RENDER_SCALE })
       .setOrigin(CENTER_ORIGIN)
       .setScrollFactor(0)
       .setDepth(DPAD_LABEL_DEPTH)
@@ -93,7 +96,7 @@ export class VirtualDpad {
     )
 
     // JUMP button
-    const jumpX = scene.scale.width - UI_INSET_X - VIRTUAL_BTN_MARGIN - VIRTUAL_BTN_HALF
+    const jumpX = GAME_WIDTH - UI_INSET_X - VIRTUAL_BTN_MARGIN - VIRTUAL_BTN_HALF
     const jumpY = bottom - VIRTUAL_BTN_HALF
     this.jumpBtn = scene.add
       .rectangle(jumpX, jumpY, VIRTUAL_BTN_SIZE, VIRTUAL_BTN_SIZE, DPAD_JUMP_COLOR, VIRTUAL_BTN_ALPHA)
@@ -101,7 +104,7 @@ export class VirtualDpad {
       .setDepth(VIRTUAL_BTN_DEPTH)
 
     this.jumpLabel = scene.add
-      .text(jumpX, jumpY, '\u25B2', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000' })
+      .text(jumpX, jumpY, '\u25B2', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000', resolution: RENDER_SCALE })
       .setOrigin(CENTER_ORIGIN)
       .setScrollFactor(0)
       .setDepth(DPAD_LABEL_DEPTH)
@@ -118,7 +121,7 @@ export class VirtualDpad {
       .setScrollFactor(0)
       .setDepth(VIRTUAL_BTN_DEPTH)
     this.fireLabel = scene.add
-      .text(fireX, jumpY, '\u25CF', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000' })
+      .text(fireX, jumpY, '\u25CF', { fontSize: DPAD_LABEL_FONT_SIZE + 'px', color: '#000000', resolution: RENDER_SCALE })
       .setOrigin(CENTER_ORIGIN)
       .setScrollFactor(0)
       .setDepth(DPAD_LABEL_DEPTH)
@@ -176,8 +179,8 @@ export class VirtualDpad {
 
     for (const ptr of pointers) {
       if (!ptr.isDown) continue
-      const x = ptr.x
-      const y = ptr.y
+      const x = ptr.x / RENDER_SCALE
+      const y = ptr.y / RENDER_SCALE
       if (Phaser.Geom.Rectangle.Contains(this.leftBounds, x, y))  this.leftPressed  = true
       if (Phaser.Geom.Rectangle.Contains(this.rightBounds, x, y)) this.rightPressed = true
       if (Phaser.Geom.Rectangle.Contains(this.jumpBounds, x, y))  this.jumpPressed  = true

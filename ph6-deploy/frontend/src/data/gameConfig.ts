@@ -19,6 +19,11 @@ function pickGameWidth(): number {
 export const GAME_WIDTH = pickGameWidth()
 // Buttons and counters stay in the central 800 px, clear of the notch and rounded corners
 export const UI_INSET_X = (GAME_WIDTH - GAME_MIN_WIDTH) / 2
+// The canvas has this many pixels per game unit, so that drawings stay sharp on phones
+export const RENDER_SCALE = 2
+// Pictures from tools/build_art.py have two pixels per game unit
+export const ART_SCALE = 0.5
+export const FONT_FAMILY = 'Balsamiq Sans'
 export const GAME_BG_COLOR = '#5C94FC'
 
 // Physics
@@ -50,20 +55,14 @@ export const JUMP_BUFFER_MS = 100
 export const STOMP_BOUNCE_VELOCITY = -300
 export const INVINCIBILITY_MS = 2000
 
-// Hitbox sizes (physics body — constitution 4.6)
-export const MARIO_SMALL_W = 20
-export const MARIO_SMALL_H = 26
-export const MARIO_BIG_W = 20
-export const MARIO_BIG_H = 44
 
-// Display sizes (visual — proportional to 70px tiles)
-export const MARIO_DISPLAY_SMALL_W = 30
-export const MARIO_DISPLAY_SMALL_H = 38
-export const MARIO_DISPLAY_BIG_W = 42
-export const MARIO_DISPLAY_BIG_H = 56
-// Size of the standing frame; every display size is relative to it
-export const PLAYER_FRAME_W = 66
-export const PLAYER_FRAME_H = 92
+// Hitbox, the same for a small and a big hero
+export const PLAYER_BODY_W = 30
+export const PLAYER_BODY_H = 38
+// Size of the picture on the screen
+export const PLAYER_SCALE_SMALL = ART_SCALE * 0.7
+export const PLAYER_SCALE_BIG = ART_SCALE * 0.95
+export const PLAYER_DEPTH = 1
 
 // Enemies (used from PH3)
 export const GOOMBA_SPEED = 60
@@ -113,9 +112,12 @@ export const VIRTUAL_BTN_MARGIN_BOTTOM = 0
 // UI colors
 export const UI_BG_COLOR = '#1A1A2E'
 export const UI_TEXT_COLOR = '#FFFFFF'
-export const UI_ACCENT_COLOR = '#FFD700'
-export const DANGER_COLOR = '#E74C3C'
-export const SUCCESS_COLOR = '#27AE60'
+export const UI_ACCENT_COLOR = '#FFD23F'
+// Outline that keeps texts readable over pictures
+export const UI_OUTLINE_COLOR = '#2B1D33'
+export const UI_OUTLINE_SHARE = 0.2
+export const DANGER_COLOR = '#FF7A66'
+export const SUCCESS_COLOR = '#8CEB6A'
 
 // Level backgrounds
 export const SKY_COLOR = '#5C94FC'
@@ -136,7 +138,6 @@ export const DEATH_BOUNDARY_OFFSET = 100
 
 // Camera dead zone
 export const CAMERA_DEADZONE_WIDTH = 50
-export const CAMERA_DEADZONE_HEIGHT = 50
 
 // D-pad button gap
 export const VIRTUAL_BTN_GAP = 8
@@ -145,15 +146,15 @@ export const VIRTUAL_BTN_GAP = 8
 export const DPAD_LABEL_FONT_SIZE = 24
 
 // Menu title font size
-export const MENU_TITLE_FONT_SIZE = 48
+export const MENU_TITLE_FONT_SIZE = 56
 
 // Menu button font size
-export const MENU_BUTTON_FONT_SIZE = 32
+export const MENU_BUTTON_FONT_SIZE = 26
 
 // Menu button padding
-export const MENU_BUTTON_PADDING_X = 40
-export const MENU_BUTTON_PADDING_Y = 16
-export const MENU_BUTTON_RADIUS = 12
+export const MENU_BUTTON_PADDING_X = 34
+export const MENU_BUTTON_PADDING_Y = 13
+export const MENU_BUTTON_RADIUS = 18
 
 // Virtual D-pad alpha
 export const VIRTUAL_BTN_ALPHA = 0.6
@@ -167,22 +168,16 @@ export const DPAD_ARROW_COLOR = 0xffffff
 export const DPAD_JUMP_COLOR = 0xffff00
 
 // Animation frame rates
-export const ANIM_IDLE_FRAMERATE = 1
-export const ANIM_WALK_FRAMERATE = 8
-export const ANIM_WALK_REPEAT = -1
-export const ANIM_JUMP_FRAMERATE = 1
-export const ANIM_DIE_FRAMERATE = 1
+export const ANIM_WALK_FRAMERATE = 10
 
-// Menu layout
-export const MENU_TITLE_X = GAME_WIDTH / 2
-export const MENU_TITLE_Y = 62
-export const MENU_BEST_Y = 104
-export const MENU_PRIMARY_Y = 165
-export const MENU_ROW_Y = 236
-export const MENU_ROW_HEIGHT = 44
-export const MENU_NOTE_Y = 370
-export const MENU_BUTTON_X = GAME_WIDTH / 2
-export const MENU_BUTTON_Y = GAME_HEIGHT / 2 + MENU_BUTTON_FONT_SIZE
+// Menus: the left half of every picture is calm, texts and buttons stand there
+export const MENU_X = UI_INSET_X + 200
+export const MENU_TITLE_Y = 88
+export const MENU_BEST_Y = 134
+export const MENU_PRIMARY_Y = 188
+export const MENU_ROW_Y = 252
+export const MENU_ROW_HEIGHT = 40
+export const MENU_NOTE_Y = 380
 export const MENU_BUTTON_DEPTH = 1
 
 // Death restart delay
@@ -212,9 +207,6 @@ export const HUD_PAUSE_BAR_W = 5
 export const HUD_PAUSE_BAR_H = 18
 export const HUD_PAUSE_BAR_OFFSET = 5
 
-// PH2 — Coin animation
-export const ANIM_COIN_FRAMERATE = 8
-export const ANIM_COIN_REPEAT = -1
 
 // PH2 — Timer speed (units per second)
 export const TIMER_SPEED = 1
@@ -222,7 +214,7 @@ export const TIMER_INTERVAL_MS = 1000
 export const TIMER_DIGITS = 3
 
 // PH2 — GameOver layout
-export const GAMEOVER_TITLE_FONT_SIZE = 48
+export const GAMEOVER_TITLE_FONT_SIZE = 44
 export const GAMEOVER_SCORE_FONT_SIZE = 24
 export const GAMEOVER_TITLE_Y = 80
 export const GAMEOVER_SCORE_Y = 145
@@ -236,9 +228,7 @@ export const STOMP_THRESHOLD = 16
 
 // PH3 — Enemy animation frame rates
 export const ANIM_GOOMBA_WALK_FRAMERATE = 6
-export const ANIM_GOOMBA_DEAD_FRAMERATE = 1
 export const ANIM_KOOPA_WALK_FRAMERATE = 6
-export const ANIM_KOOPA_SHELL_FRAMERATE = 1
 
 // PH3 — Goomba death delay before disappearing (ms)
 export const GOOMBA_DEATH_DELAY_MS = 500
@@ -264,8 +254,6 @@ export const MUSHROOM_EMERGE_DURATION_MS = 300
 // PH4 — Level 1 layout (platform sections)
 export const LEVEL_1_ID              = 1
 export const LEVEL_1_WIDTH           = 6440
-export const SINGLE_TILE             = 1
-export const TILE_LAST_OFFSET        = 1
 export const TILE_GROUND_SEC1_X      = 0
 export const TILE_GROUND_SEC1_COUNT  = 8
 export const TILE_GROUND_SEC2_START  = 10
@@ -349,8 +337,6 @@ export const LAST_LEVEL_INDEX = LEVEL_COUNT - 1
 // PH5 — Checkpoint visual
 export const CHECKPOINT_LINE_WIDTH = 4
 export const CHECKPOINT_LINE_HEIGHT = 80
-export const CHECKPOINT_COLOR_INACTIVE = 0x27ae60
-export const CHECKPOINT_COLOR_ACTIVE = 0xffffff
 
 // PH5 — Flagpole hitbox
 export const FLAGPOLE_HITBOX_W = 40
@@ -360,9 +346,9 @@ export const FLAGPOLE_HITBOX_H = 120
 export const PAUSE_KEY = 'ESC'
 
 // PH5 — LevelComplete / Win layout
-export const SCENE_TITLE_FONT_SIZE = 40
-export const SCENE_INFO_FONT_SIZE = 24
-export const SCENE_BUTTON_FONT_SIZE = 28
+export const SCENE_TITLE_FONT_SIZE = 38
+export const SCENE_INFO_FONT_SIZE = 22
+export const SCENE_BUTTON_FONT_SIZE = 26
 export const SCENE_INFO_LINE_HEIGHT = 36
 export const SCENE_BUTTON_DELAY_MS = 500
 
@@ -601,17 +587,6 @@ export const L5_FLAG_COL = 152
 // Castle boss arena, in columns
 export const L5_BOSS = { arenaCol: 134, spawnCol: 145, minCol: 136, maxCol: 147, gateCol: 149 }
 
-// Desert: textures
-export const SNAKE_HIDDEN_TEXTURE = 'snakeHidden'
-export const SNAKE_TEXTURE = 'snake'
-export const MUMMY_TEXTURE = 'mummy'
-export const MUMMY_STEP_TEXTURE = 'mummyStep'
-export const MUMMY_BARE_TEXTURE = 'mummyBare'
-export const DIAMOND_TEXTURE = 'diamond'
-export const BOULDER_TEXTURE = 'boulder'
-export const SLAB_TEXTURE = 'slab'
-export const QUICKSAND_TEXTURE = 'quicksand'
-export const PYRAMID_WALL_TEXTURE = 'pyramidWall'
 export const SAND_GRAIN_TEXTURE = 'sandGrain'
 
 // Desert: quicksand. Standing still is deadly after about two seconds
@@ -627,12 +602,13 @@ export const SNAKE_BODY_H = 50
 export const SNAKE_TRIGGER_DISTANCE = 190
 export const SNAKE_WARN_MS = 450
 export const SNAKE_UP_MS = 1100
+// Shows its tongue for the last part of that time
+export const SNAKE_HISS_MS = 650
 export const SNAKE_REST_MS = 1200
 export const SNAKE_SHAKE_PX = 3
 export const SNAKE_SHAKE_MS = 15
 
 // Desert: mummy
-export const MUMMY_ANIMATION = 'mummy_walk'
 export const MUMMY_FRAME_RATE = 4
 export const MUMMY_BODY_W = 28
 export const MUMMY_BODY_H = 54
@@ -647,8 +623,6 @@ export const PYRAMID_WALL_DEPTH = -5
 export const PYRAMID_WALL_MARGIN = 20
 export const PYRAMID_PIT_COLOR = 0x1a110b
 export const FOREGROUND_DEPTH = 2
-export const PYRAMID_SLOPE_COLOR = 0xc98f4e
-export const PYRAMID_SLOPE_W = 260
 export const PYRAMID_TILE_TINT = 0xd0a878
 export const SECRET_FADE_PER_MS = 0.005
 export const SLAB_HEIGHT = 26
@@ -658,8 +632,8 @@ export const SLAB_FALL_SPEED = 420
 export const DIAMOND_BOB_PX = 5
 export const DIAMOND_BOB_MS = 300
 export const DIAMOND_SCORE = 1000
-export const RUN_TEXT_DESKTOP = 'RUN! HOLD SHIFT!'
-export const RUN_TEXT_MOBILE = 'RUN!'
+export const RUN_TEXT_DESKTOP = 'БЕГИ! ДЕРЖИ SHIFT!'
+export const RUN_TEXT_MOBILE = 'БЕГИ!'
 export const RUN_WARNING_Y = 95
 export const RUN_WARNING_FONT_SIZE = 34
 export const RUN_WARNING_MS = 2200
@@ -675,18 +649,16 @@ export const BOULDER_CATCH_UP_SPEED = 300
 export const BOULDER_CATCH_UP_DISTANCE = 390
 export const CHASE_RUMBLE_MS = 1300
 export const CHASE_SHAKE_MS = 700
-export const CHASE_SHAKE_INTENSITY = 0.004
+export const CHASE_SHAKE_INTENSITY = 0.001
 
 // Bonuses
-export const FLOWER_TEXTURE = 'itemFlower'
-export const STAR_TEXTURE = 'itemStar'
-export const FIREBALL_TEXTURE = 'fireball'
 export const STAR_DURATION_MS = 8000
 export const STAR_ENDING_MS = 2000
 export const STAR_BOUNCE_VELOCITY = -330
 export const STAR_TINTS = [0xffe066, 0xff8fd0, 0x8fe3ff, 0xb6ff8f]
 export const STAR_TINT_CYCLE_MS = 80
-export const FIRE_TINT = 0xffa04d
+export const FIREBALL_SIZE = 16
+export const FIREBALL_SPIN = 720
 export const FIREBALL_SPEED = 380
 export const FIREBALL_BOUNCE_VELOCITY = -230
 export const FIREBALL_LIFETIME_MS = 1600
@@ -700,18 +672,23 @@ export const SAVE_STORAGE_KEY = 'savedGame'
 export const SAVE_VERSION = 2
 export const SAVE_V1_CASTLE_INDEX = 2
 export const BEST_STORAGE_KEY = 'bestScore'
-export const NEW_RECORD_TEXT = 'NEW RECORD!'
-export const FULLSCREEN_TEXT = 'FULL SCREEN'
-export const HUB_TEXT = '< ALL GAMES'
+export const GAME_TITLE = 'Енот Тоша'
+export const BEST_TEXT = 'Рекорд: '
+export const SCORE_TEXT = 'Счёт: '
+export const LIVES_TEXT = 'Жизни: '
+export const START_TEXT = 'Играть'
+export const NEW_GAME_TEXT = 'Новая игра'
+export const CONTINUE_TEXT = 'Продолжить'
+export const CONTINUE_LEVEL_TEXT = 'Играть: уровень '
+export const NEW_RECORD_TEXT = 'Новый рекорд!'
+export const FULLSCREEN_TEXT = 'На весь экран'
+export const HUB_TEXT = '‹ Все игры'
 export const HUB_X = 12
 export const HUB_Y = 10
-export const HOME_SCREEN_NOTE = 'For full screen: Share > Add to Home Screen'
+export const HOME_SCREEN_NOTE = 'На весь экран: «Поделиться» → «На экран Домой»'
 
 // Boss
-export const BOSS_NAME = 'SLIME KING'
-export const BOSS_TEXTURE = 'bossKing'
-export const BOSS_ANGRY_TEXTURE = 'bossKingAngry'
-export const BOSS_ORB_TEXTURE = 'bossOrb'
+export const BOSS_NAME = 'Король Болотник'
 export const BOSS_BODY_W = 92
 export const BOSS_BODY_H = 80
 export const BOSS_HP = 8
@@ -727,19 +704,24 @@ export const BOSS_LEAP_MAX_SPEED = 260
 export const BOSS_WALK_MS = 1900
 export const BOSS_WINDUP_MS = 550
 export const BOSS_SPIT_GAP_MS = 700
+export const BOSS_SPIT_FACE_MS = 350
 export const BOSS_HURT_MS = 1100
 export const BOSS_ENRAGED_FACTOR = 1.4
-export const BOSS_WOBBLE_DEG = 4
+export const BOSS_WOBBLE_DEG = 2
 export const BOSS_WOBBLE_MS = 90
+export const BOSS_ORB_RADIUS = 13
+export const BOSS_STEP_MS = 220
 export const BOSS_ORB_SPEED = 210
 export const BOSS_ORB_HEIGHT = 20
 export const BOSS_ORB_LIFETIME_MS = 4000
 export const BOSS_SCORE = 1000
 export const BOSS_GATE_TILES = 4
 export const BOSS_GATE_OPEN_MS = 900
-export const BOSS_DEATH_MS = 900
+// Sits dizzy for a while, then fades away
+export const BOSS_DIZZY_MS = 900
+export const BOSS_DEATH_MS = 700
 export const BOSS_SHAKE_MS = 160
-export const BOSS_SHAKE_INTENSITY = 0.008
+export const BOSS_SHAKE_INTENSITY = 0.002
 export const BOSS_BAR_W = 220
 export const BOSS_BAR_H = 10
 export const BOSS_BAR_Y = 78
@@ -759,10 +741,10 @@ export const COIN_SPIN_DURATION_MS = 450
 export const HINT_X = 300
 export const HINT_Y = 80
 export const HINT_FONT_SIZE = 16
-export const HINT_TEXT_DESKTOP = 'ARROWS: MOVE   SPACE: JUMP   SHIFT: RUN   X: FIRE'
-export const HINT_TEXT_MOBILE = 'HOLD AN ARROW TO RUN'
-export const HINT_TEXT_ICE = 'SLIPPERY ICE: BRAKE EARLY!'
-export const HINT_TEXT_SAND = 'QUICKSAND AHEAD: KEEP JUMPING!'
+export const HINT_TEXT_DESKTOP = 'Стрелки: идти   Пробел: прыжок   Shift: бег   X: огонь'
+export const HINT_TEXT_MOBILE = 'Держи стрелку, чтобы бежать'
+export const HINT_TEXT_ICE = 'Скользкий лёд: тормози заранее!'
+export const HINT_TEXT_SAND = 'Впереди зыбучий песок: прыгай не останавливаясь!'
 
 // Coins on platforms sit within reach of a standing player
 export const COIN_ABOVE_PLATFORM = 35
@@ -771,67 +753,18 @@ export const COIN_ABOVE_PLATFORM = 35
 export const MOVING_PLATFORM_TILES = 2
 export const MOVING_PLATFORM_THICKNESS = 26
 
-// Parallax backdrop
-export const BACKDROP_TILE_W = 1024
+// Background picture. It is a little higher than the screen: a camera shake shows no edge
+export const BACKDROP_W = 900
+export const BACKDROP_H = 412
 export const BACKDROP_DEPTH = -10
-export const BACKDROP_FAR_FACTOR = 0.15
-export const BACKDROP_NEAR_FACTOR = 0.35
-export const BACKDROP_BATTLEMENT = 14
-export const BACKDROP_COLORS = {
-  cloud: 0x9dbefd,
-  hills: { far: 0x5488e8, near: 0x4a9a8c },
-  cave: { far: 0x23233c, near: 0x2c2c4a },
-  castle: { far: 0x3a2217, near: 0x482b1d },
-  sun: 0xf2a65a,
-  desert: { far: 0x935c96, near: 0xa8687f },
-  snowcap: 0xc9def2,
-  snow: { far: 0x5583b8, near: 0x6f9aca }
-}
-export const BACKDROP_CLOUDS = [
-  { x: 130, y: 110, r: 26 }, { x: 430, y: 75, r: 20 }, { x: 760, y: 130, r: 30 }
-]
-export const BACKDROP_HILLS_FAR = [
-  { x: 200, top: 190, r: 190 }, { x: 560, top: 150, r: 170 }, { x: 830, top: 210, r: 190 }
-]
-export const BACKDROP_HILLS_NEAR = [
-  { x: 150, top: 120, r: 140 }, { x: 420, top: 145, r: 160 }, { x: 860, top: 130, r: 150 }
-]
-export const BACKDROP_SPIKES_FAR = [
-  { x: 90, w: 60, h: 170 }, { x: 330, w: 80, h: 140 }, { x: 600, w: 60, h: 185 }, { x: 880, w: 90, h: 150 }
-]
-export const BACKDROP_SPIKES_NEAR = [
-  { x: 200, w: 45, h: 110 }, { x: 480, w: 60, h: 130 }, { x: 760, w: 45, h: 105 }
-]
-export const BACKDROP_TOWERS_FAR = [
-  { x: 60, w: 112, h: 250 }, { x: 380, w: 84, h: 290 }, { x: 700, w: 140, h: 230 }
-]
-export const BACKDROP_TOWERS_NEAR = [
-  { x: 200, w: 140, h: 160 }, { x: 540, w: 112, h: 190 }, { x: 860, w: 84, h: 150 }
-]
-
-export const BACKDROP_SUN = { x: 700, y: 120, r: 44 }
-export const BACKDROP_PYRAMIDS = [
-  { x: 210, w: 200, h: 250 }, { x: 500, w: 130, h: 180 }, { x: 840, w: 180, h: 220 }
-]
-export const BACKDROP_DUNES = [
-  { x: 180, top: 105, r: 170 }, { x: 520, top: 130, r: 190 }, { x: 850, top: 110, r: 170 }
-]
-export const BACKDROP_PEAKS_FAR = [
-  { x: 190, w: 180, h: 300 }, { x: 520, w: 200, h: 260 }, { x: 830, w: 180, h: 320 }
-]
-export const BACKDROP_PEAKS_NEAR = [
-  { x: 130, w: 125, h: 170 }, { x: 400, w: 150, h: 200 }, { x: 700, w: 140, h: 160 }, { x: 900, w: 120, h: 185 }
-]
-// Part of a peak covered with snow
-export const BACKDROP_SNOWCAP_SHARE = 0.3
+export const BACKDROP_FACTOR = 0.3
 
 // PH5 — Scene layout divisors
 export const PAUSE_OVERLAY_ALPHA              = 0.8
-export const SCENE_TITLE_Y_DIVISOR           = 3
+export const SCENE_TITLE_Y_DIVISOR           = 4
 export const WIN_TITLE_Y                     = 45
 export const SCENE_LINE_OFFSET_2             = 2
 export const SCENE_LINE_OFFSET_3             = 3
-export const SCENE_LINE_OFFSET_5             = 5
 export const NEXT_LEVEL_OFFSET               = 1
 
 // PH5 — Checkpoint zone multipliers
@@ -859,8 +792,8 @@ export const MUSIC_TRACKS = ['music_grass', 'music_cave', 'music_desert', 'music
 export const MUSIC_BOSS = 'music_boss'
 export const MUSIC_PATH_PREFIX = 'assets/audio/'
 export const MUSIC_STORAGE_KEY = 'musicEnabled'
-export const MUSIC_ON_TEXT = 'MUSIC: ON'
-export const MUSIC_OFF_TEXT = 'MUSIC: OFF'
+export const MUSIC_ON_TEXT = 'Музыка: включена'
+export const MUSIC_OFF_TEXT = 'Музыка: выключена'
 
 // PH6 — SoundManager registry key
 export const SOUND_MANAGER_KEY = 'soundManager'
@@ -886,17 +819,15 @@ export const WIN_SUBMIT_BUTTON_Y_OFFSET = 7
 export const WIN_LEADERBOARD_BUTTON_Y_OFFSET = 9
 
 // PH6 — API fallback text
-export const API_FALLBACK_TEXT = 'Could not connect to server'
-export const API_LOADING_TEXT = 'Loading...'
-export const SUBMIT_SUCCESS_TEXT = 'Score saved!'
-export const SUBMIT_BUTTON_TEXT = 'SUBMIT'
-export const SUBMITTING_TEXT = 'Submitting...'
-export const LEADERBOARD_BUTTON_TEXT = 'LEADERBOARD'
-export const BACK_TO_MENU_TEXT = 'BACK TO MENU'
-export const PLAY_AGAIN_TEXT = 'PLAY AGAIN'
+export const API_FALLBACK_TEXT = 'Нет связи с сервером'
+export const API_LOADING_TEXT = 'Загрузка...'
+export const SUBMIT_SUCCESS_TEXT = 'Счёт сохранён!'
+export const SUBMIT_BUTTON_TEXT = 'Сохранить счёт'
+export const SUBMITTING_TEXT = 'Сохраняю...'
+export const LEADERBOARD_BUTTON_TEXT = 'Рекорды'
+export const BACK_TO_MENU_TEXT = 'В меню'
+export const PLAY_AGAIN_TEXT = 'Играть ещё раз'
 
-// PH6 — Menu leaderboard button offset
-export const MENU_LEADERBOARD_BUTTON_OFFSET = 60
 
 // PH6 — Win input background color
 export const WIN_INPUT_BG_COLOR = '#222222'

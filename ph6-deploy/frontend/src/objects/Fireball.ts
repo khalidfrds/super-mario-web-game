@@ -3,7 +3,9 @@
 
 import Phaser from 'phaser'
 import {
-  FIREBALL_TEXTURE,
+  FIREBALL_SIZE,
+  FIREBALL_SPIN,
+  ART_SCALE,
   FIREBALL_SPEED,
   FIREBALL_BOUNCE_VELOCITY,
   FIREBALL_LIFETIME_MS
@@ -13,13 +15,16 @@ export class Fireball extends Phaser.Physics.Arcade.Sprite {
   private lifetime: number = FIREBALL_LIFETIME_MS
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, FIREBALL_TEXTURE)
+    super(scene, x, y, 'fireball')
+    this.setScale(ART_SCALE)
     scene.add.existing(this)
   }
 
   // Call after adding to a physics group: the group creates and resets the body
   launch(direction: number): void {
+    this.setBodySize(FIREBALL_SIZE / ART_SCALE, FIREBALL_SIZE / ART_SCALE)
     this.setVelocity(direction * FIREBALL_SPEED, 0)
+    this.setAngularVelocity(direction * FIREBALL_SPIN)
   }
 
   update(_time: number, delta: number): void {

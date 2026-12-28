@@ -4,13 +4,13 @@
 
 import Phaser from 'phaser'
 import { canGoFullscreen, isInstalledApp, toggleFullscreenOnRelease } from '../fullscreen'
-import { addTextButton } from '../objects/buttons'
+import { addPrimaryButton, addTextButton } from '../objects/buttons'
+import { addText, setupCamera } from '../objects/ui'
 import { SoundManager } from '../audio/SoundManager'
 import {
   GAME_WIDTH,
   GAME_HEIGHT,
   UI_BG_COLOR,
-  UI_TEXT_COLOR,
   UI_ACCENT_COLOR,
   SCENE_TITLE_FONT_SIZE,
   SCENE_BUTTON_FONT_SIZE,
@@ -18,9 +18,9 @@ import {
   PAUSE_OVERLAY_ALPHA,
   SCENE_TITLE_Y_DIVISOR,
   SOUND_MANAGER_KEY,
-  SCENE_INFO_FONT_SIZE,
   SCENE_INFO_LINE_HEIGHT,
   FULLSCREEN_TEXT,
+  CONTINUE_TEXT,
   MUSIC_ON_TEXT,
   MUSIC_OFF_TEXT
 } from '../data/gameConfig'
@@ -32,6 +32,8 @@ export class PauseScene extends Phaser.Scene {
 
   create(): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
+
+    setupCamera(this)
 
     // Semi-transparent background overlay
     const overlay = this.add.rectangle(
@@ -45,47 +47,18 @@ export class PauseScene extends Phaser.Scene {
     overlay.setOrigin(CENTER_ORIGIN)
 
     // Pause title
-    this.add.text(
-      GAME_WIDTH * CENTER_ORIGIN,
-      GAME_HEIGHT / SCENE_TITLE_Y_DIVISOR,
-      'PAUSED',
-      {
-        fontSize: SCENE_TITLE_FONT_SIZE + 'px',
-        color: UI_ACCENT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    // Resume button
-    const resumeText = this.add.text(
-      GAME_WIDTH * CENTER_ORIGIN,
-      GAME_HEIGHT * CENTER_ORIGIN + SCENE_BUTTON_FONT_SIZE,
-      'RESUME',
-      {
-        fontSize: SCENE_BUTTON_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN).setInteractive({ useHandCursor: true })
-
-    resumeText.on('pointerover', () => {
-      resumeText.setColor(UI_ACCENT_COLOR)
-    })
-
-    resumeText.on('pointerout', () => {
-      resumeText.setColor(UI_TEXT_COLOR)
-    })
+    const x = GAME_WIDTH * CENTER_ORIGIN
+    addText(this, x, GAME_HEIGHT / SCENE_TITLE_Y_DIVISOR, 'Пауза', SCENE_TITLE_FONT_SIZE, UI_ACCENT_COLOR)
 
     // Tech contract 4.14: Resume → stop PauseScene + resume GameScene + resumeMusic
-    resumeText.on('pointerdown', () => {
-      this.doResume()
-    })
+    const buttonY = GAME_HEIGHT * CENTER_ORIGIN - SCENE_BUTTON_FONT_SIZE
+    addPrimaryButton(this, x, buttonY, CONTINUE_TEXT, () => { this.doResume() })
 
-    this.createMusicToggle(resumeText.y + SCENE_INFO_LINE_HEIGHT * 1.5)
+    this.createMusicToggle(buttonY + SCENE_INFO_LINE_HEIGHT * 2)
 
     if (canGoFullscreen() && !isInstalledApp()) {
       addTextButton(
-        this, resumeText.x, resumeText.y + SCENE_INFO_LINE_HEIGHT * 3, FULLSCREEN_TEXT, toggleFullscreenOnRelease
+        this, x, buttonY + SCENE_INFO_LINE_HEIGHT * 3.4, FULLSCREEN_TEXT, toggleFullscreenOnRelease
       )
     }
 
@@ -103,11 +76,9 @@ export class PauseScene extends Phaser.Scene {
       return
     }
     const label = (enabled: boolean): string => (enabled ? MUSIC_ON_TEXT : MUSIC_OFF_TEXT)
-    const text = this.add.text(GAME_WIDTH * CENTER_ORIGIN, y, label(soundManager.isMusicEnabled()), {
-      fontSize: SCENE_INFO_FONT_SIZE + 'px',
-      color: UI_TEXT_COLOR
-    }).setOrigin(CENTER_ORIGIN).setInteractive({ useHandCursor: true })
-    text.on('pointerdown', () => { text.setText(label(soundManager.toggleMusic())) })
+    const text = addTextButton(this, GAME_WIDTH * CENTER_ORIGIN, y, label(soundManager.isMusicEnabled()), () => {
+      text.setText(label(soundManager.toggleMusic()))
+    })
   }
 
   // Tech contract 4.14: stop PauseScene → resume GameScene → resumeMusic

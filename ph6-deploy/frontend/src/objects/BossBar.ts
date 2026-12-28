@@ -2,11 +2,11 @@
 // Boss name and health bar, fixed to the top of the screen
 
 import Phaser from 'phaser'
+import { addText } from './ui'
 import {
   GAME_WIDTH,
   HUD_DEPTH,
   HUD_FONT_SIZE,
-  UI_TEXT_COLOR,
   CENTER_ORIGIN,
   BOSS_NAME,
   BOSS_HP,
@@ -22,9 +22,7 @@ export class BossBar {
   private readonly fill: Phaser.GameObjects.Rectangle
 
   constructor(scene: Phaser.Scene) {
-    const label = scene.add.text(0, -BOSS_BAR_H, BOSS_NAME, {
-      fontSize: HUD_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
-    }).setOrigin(CENTER_ORIGIN, 1)
+    const label = addText(scene, 0, -BOSS_BAR_H, BOSS_NAME, HUD_FONT_SIZE).setOrigin(CENTER_ORIGIN, 1)
     const back = scene.add.rectangle(0, 0, BOSS_BAR_W + 4, BOSS_BAR_H + 4, BOSS_BAR_BG)
     this.fill = scene.add.rectangle(-BOSS_BAR_W / 2, 0, BOSS_BAR_W, BOSS_BAR_H, BOSS_BAR_FILL)
       .setOrigin(0, CENTER_ORIGIN)

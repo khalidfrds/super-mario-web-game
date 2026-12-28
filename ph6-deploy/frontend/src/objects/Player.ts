@@ -1,8 +1,9 @@
 // src/objects/Player.ts
-// Mario player with state machine and feel parameters
+// Tosha the raccoon: state machine and feel parameters
 
 import Phaser from 'phaser'
 import { PlayerState, PlayerPower } from '../types'
+import { standBody } from './sprites'
 import {
   PLAYER_MOVE_SPEED,
   PLAYER_RUN_SPEED,
@@ -23,30 +24,23 @@ import {
   COYOTE_TIME_MS,
   JUMP_BUFFER_MS,
   STOMP_BOUNCE_VELOCITY,
-  MARIO_SMALL_W,
-  MARIO_SMALL_H,
-  MARIO_BIG_W,
-  MARIO_BIG_H,
-  MARIO_DISPLAY_SMALL_W,
-  MARIO_DISPLAY_SMALL_H,
-  MARIO_DISPLAY_BIG_W,
-  MARIO_DISPLAY_BIG_H,
-  GAME_HEIGHT,
+  PLAYER_BODY_W,
+  PLAYER_BODY_H,
+  PLAYER_SCALE_SMALL,
+  PLAYER_SCALE_BIG,
+  PLAYER_DEPTH,
   DEATH_BOUNDARY_OFFSET,
   INVINCIBILITY_MS,
   INVINCIBILITY_BLINK_CYCLE,
   INVINCIBILITY_ALPHA_DIM,
   FULL_ALPHA,
   CENTER_ORIGIN,
-  PLAYER_FRAME_W,
-  PLAYER_FRAME_H,
   DIRECTION_LEFT,
   DIRECTION_RIGHT,
   STAR_DURATION_MS,
   STAR_ENDING_MS,
   STAR_TINTS,
   STAR_TINT_CYCLE_MS,
-  FIRE_TINT,
   BLINK_PHASE_MODULO
 } from '../data/gameConfig'
 
@@ -102,19 +96,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private dpadFirePrevPressed: boolean = false
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'alienGreen_stand')
+    super(scene, x, y, 'hero')
 
     scene.add.existing(this)
     scene.physics.add.existing(this)
 
+    this.setDepth(PLAYER_DEPTH)
     this.applySize()
     const body = this.body as Phaser.Physics.Arcade.Body
     body.setCollideWorldBounds(false)
     body.setMaxVelocity(PLAYER_RUN_SPEED, PLAYER_MAX_FALL_SPEED)
-
-    // Animation frames differ in size, which would shift the hitbox off the ground
-    this.on(Phaser.Animations.Events.ANIMATION_START, this.alignBody, this)
-    this.on(Phaser.Animations.Events.ANIMATION_UPDATE, this.alignBody, this)
 
     // Setup keyboard input
     if (scene.input.keyboard) {
@@ -131,28 +122,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // Start in idle state
-    this.play('mario_idle')
+    this.playPose('idle')
   }
 
-  // Scale the sprite for the current power. The hitbox keeps the small size in every state.
+  // Scale the sprite for the current power. The hitbox keeps its size in every state.
   private applySize(): void {
-    const big = this.power !== 'small'
-    this.setScale(
-      (big ? MARIO_DISPLAY_BIG_W : MARIO_DISPLAY_SMALL_W) / PLAYER_FRAME_W,
-      (big ? MARIO_DISPLAY_BIG_H : MARIO_DISPLAY_SMALL_H) / PLAYER_FRAME_H
-    )
-    const body = this.body as Phaser.Physics.Arcade.Body
-    body.setSize(MARIO_DISPLAY_SMALL_W / this.scaleX, MARIO_DISPLAY_SMALL_H / this.scaleY, false)
-    this.alignBody()
+    this.setScale(this.power === 'small' ? PLAYER_SCALE_SMALL : PLAYER_SCALE_BIG)
+    standBody(this, PLAYER_BODY_W, PLAYER_BODY_H)
   }
 
-  // Keep the hitbox at the sprite's feet whatever the current frame size is
-  private alignBody(): void {
-    const body = this.body as Phaser.Physics.Arcade.Body
-    body.setOffset(
-      this.displayOriginX - body.sourceWidth * CENTER_ORIGIN,
-      this.displayOriginY + PLAYER_FRAME_H * CENTER_ORIGIN - body.sourceHeight
-    )
+  // Fire power puts on the red raincoat
+  private playPose(pose: 'idle' | 'walk' | 'jump' | 'fall' | 'hurt'): void {
+    this.play((this.power === 'fire' ? 'heroFire_' : 'hero_') + pose, true)
   }
 
   // Called by VirtualDpad to update touch state
@@ -195,8 +176,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // Left edge of the level is a wall, not a pit
-    if (this.x < MARIO_DISPLAY_SMALL_W) {
-      this.x = MARIO_DISPLAY_SMALL_W
+    if (this.x < PLAYER_BODY_W) {
+      this.x = PLAYER_BODY_W
     }
 
     // Read input
@@ -383,17 +364,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     switch (this.currentState) {
       case 'idle':
-        this.play('mario_idle', true)
+        this.playPose('idle')
         break
       case 'walking':
-        this.play('mario_walk', true)
+        this.playPose('walk')
         break
       case 'jumping':
+        this.playPose('jump')
+        break
       case 'falling':
-        this.play('mario_jump', true)
+        this.playPose('fall')
         break
       case 'dying':
-        this.play('mario_die', true)
+        this.playPose('hurt')
         break
     }
   }
@@ -404,7 +387,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     this.isDying = true
     this.currentState = 'dying'
-    this.play('mario_die', true)
+    this.playPose('hurt')
     this.setVelocityX(0)
     this.setVelocityY(PLAYER_JUMP_VELOCITY)
 
@@ -461,10 +444,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   // Change power, keeping the feet where they are
   setPower(power: PlayerPower): void {
-    const heightBefore = this.scaleY * PLAYER_FRAME_H
+    const heightBefore = this.displayHeight
     this.power = power
     this.applySize()
-    this.y -= (this.scaleY * PLAYER_FRAME_H - heightBefore) * CENTER_ORIGIN
+    this.y -= (this.displayHeight - heightBefore) * CENTER_ORIGIN
     this.updateTint()
   }
 
@@ -490,8 +473,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       // Colours change slower when the star is about to end
       const cycle = this.starTimer < STAR_ENDING_MS ? STAR_TINT_CYCLE_MS * 3 : STAR_TINT_CYCLE_MS
       this.setTint(STAR_TINTS[Math.floor(this.starTimer / cycle) % STAR_TINTS.length])
-    } else if (this.power === 'fire') {
-      this.setTint(FIRE_TINT)
     } else {
       this.clearTint()
     }
@@ -523,10 +504,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.isInvincible = false
     this.invincibilityTimer = 0
     this.setAlpha(FULL_ALPHA)
-    this.play('mario_idle', true)
 
     // Force small state on respawn
     this.power = 'small'
+    this.playPose('idle')
     this.starTimer = 0
     this.applySize()
     this.updateTint()

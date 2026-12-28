@@ -1,8 +1,9 @@
 // src/objects/Goomba.ts
-// Goomba enemy: patrol, wall/edge turn, stomp to defeat
+// Angry burr: patrol, wall/edge turn, stomp to defeat
 
 import Phaser from 'phaser'
 import { GoombaState } from '../types'
+import { standBody } from './sprites'
 import {
   GOOMBA_SPEED,
   GOOMBA_W,
@@ -11,6 +12,7 @@ import {
   TILE_SIZE,
   DIRECTION_LEFT,
   DIRECTION_RIGHT,
+  ART_SCALE,
   FULL_ALPHA
 } from '../data/gameConfig'
 
@@ -23,19 +25,20 @@ export class Goomba extends Phaser.Physics.Arcade.Sprite {
 
   constructor(
     scene: Phaser.Scene, x: number, y: number,
-    texture: string = 'slimeWalk1', walkAnimation: string = 'goomba_walk'
+    texture: string = 'burr', bodyWidth: number = GOOMBA_W, bodyHeight: number = GOOMBA_H
   ) {
     super(scene, x, y, texture)
-    this.walkAnimation = walkAnimation
+    this.walkAnimation = texture + '_walk'
 
     this.startX = x
     this.startY = y
 
+    this.setScale(ART_SCALE)
     scene.add.existing(this)
     scene.physics.add.existing(this)
 
     const body = this.body as Phaser.Physics.Arcade.Body
-    body.setSize(GOOMBA_W, GOOMBA_H, true)
+    standBody(this, bodyWidth, bodyHeight)
     body.setCollideWorldBounds(false)
     body.setBounceX(0)
 
@@ -103,7 +106,8 @@ export class Goomba extends Phaser.Physics.Arcade.Sprite {
     }
 
     this.currentState = 'dead'
-    this.play('goomba_dead')
+    // Squashed
+    this.stop().setFrame(2)
     this.setVelocityX(0)
 
     const body = this.body as Phaser.Physics.Arcade.Body
