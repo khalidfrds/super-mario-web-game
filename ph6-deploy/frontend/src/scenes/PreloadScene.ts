@@ -2,25 +2,12 @@
 // Loads ALL assets from Asset Manifest and creates animations
 
 import Phaser from 'phaser'
-import { createDesertTextures } from '../objects/desertTextures'
-import { createBonusTextures } from '../objects/bonusTextures'
 import { SoundManager } from '../audio/SoundManager'
 import {
-  ANIM_IDLE_FRAMERATE,
   ANIM_WALK_FRAMERATE,
-  ANIM_WALK_REPEAT,
-  ANIM_JUMP_FRAMERATE,
-  ANIM_DIE_FRAMERATE,
-  ANIM_COIN_FRAMERATE,
-  ANIM_COIN_REPEAT,
   ANIM_GOOMBA_WALK_FRAMERATE,
-  ANIM_GOOMBA_DEAD_FRAMERATE,
   ANIM_KOOPA_WALK_FRAMERATE,
-  ANIM_KOOPA_SHELL_FRAMERATE,
   AUDIO_KEY_COIN,
-  MUMMY_ANIMATION,
-  MUMMY_TEXTURE,
-  MUMMY_STEP_TEXTURE,
   MUMMY_FRAME_RATE,
   AUDIO_KEY_JUMP,
   AUDIO_KEY_RUMBLE,
@@ -33,8 +20,24 @@ import {
   AUDIO_PATH_JUMP,
   AUDIO_PATH_STOMP,
   AUDIO_PATH_DIE,
-  SOUND_MANAGER_KEY
+  SOUND_MANAGER_KEY,
+  SAND_GRAIN_TEXTURE
 } from '../data/gameConfig'
+
+// Everything here is cut out of art/ by tools/build_art.py
+const SPRITES = 'assets/sprites/'
+const PICTURES = [
+  'grassLift', 'stoneLift', 'sandLift', 'snowLift', 'castleLift', 'sandFill', 'pyramidWall', 'pyramidSlope',
+  'crate', 'crateEmpty', 'coin', 'acorn', 'pepper', 'firefly', 'fireball', 'bubble', 'heart', 'heartEmpty',
+  'diamond', 'dust', 'boulder', 'slab', 'gate', 'quicksand',
+  'bg_hills', 'bg_cave', 'bg_desert', 'bg_snow', 'bg_castle', 'screenMenu', 'screenWin', 'screenOver'
+]
+// Pictures with several poses: size of one pose
+const POSES: Record<string, [number, number]> = {
+  hero: [152, 142], heroFire: [152, 142], burr: [84, 84], crab: [128, 112], snake: [128, 130], gopher: [164, 128],
+  boss: [324, 278], flag: [280, 284], lantern: [92, 176]
+}
+const TILES = ['grassTiles', 'stoneTiles', 'sandTiles', 'snowTiles', 'castleTiles']
 
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -42,61 +45,14 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // Player sprites (alienGreen)
-    this.load.image('alienGreen_stand', 'assets/sprites/alienGreen_stand.png')
-    this.load.image('alienGreen_walk1', 'assets/sprites/alienGreen_walk1.png')
-    this.load.image('alienGreen_walk2', 'assets/sprites/alienGreen_walk2.png')
-    this.load.image('alienGreen_jump', 'assets/sprites/alienGreen_jump.png')
-    this.load.image('alienGreen_hit', 'assets/sprites/alienGreen_hit.png')
-
-    // Enemy sprites (for future phases)
-    this.load.image('slimeWalk1', 'assets/sprites/slimeWalk1.png')
-    this.load.image('slimeWalk2', 'assets/sprites/slimeWalk2.png')
-    this.load.image('slimeDead', 'assets/sprites/slimeDead.png')
-    this.load.image('barnacle_move1', 'assets/sprites/barnacle_move1.png')
-    this.load.image('barnacle_move2', 'assets/sprites/barnacle_move2.png')
-    this.load.image('barnacleShell', 'assets/sprites/barnacleShell.png')
-
-    // Grassland tiles
-    this.load.image('grassMid', 'assets/sprites/grassMid.png')
-    this.load.image('grassLeft', 'assets/sprites/grassLeft.png')
-    this.load.image('grassRight', 'assets/sprites/grassRight.png')
-    this.load.image('grassHalf', 'assets/sprites/grassHalf.png')
-    this.load.image('grassCenter', 'assets/sprites/grassCenter.png')
-
-    // Underground tiles (for future phases)
-    this.load.image('stoneMid', 'assets/sprites/stoneMid.png')
-    this.load.image('stoneLeft', 'assets/sprites/stoneLeft.png')
-    this.load.image('stoneRight', 'assets/sprites/stoneRight.png')
-    this.load.image('stoneCenter', 'assets/sprites/stoneCenter.png')
-
-    // Castle tiles (for future phases)
-    ;['sand', 'snow'].forEach((prefix) => {
-      ['Left', 'Mid', 'Right', 'Center'].forEach((part) => {
-        this.load.image(prefix + part, 'assets/sprites/' + prefix + part + '.png')
-      })
+    PICTURES.forEach((name) => { this.load.image(name, SPRITES + name + '.webp') })
+    Object.entries(POSES).forEach(([name, [frameWidth, frameHeight]]) => {
+      this.load.spritesheet(name, SPRITES + name + '.webp', { frameWidth, frameHeight })
     })
-    this.load.image('castleMid', 'assets/sprites/castleMid.png')
-    this.load.image('castleLeft', 'assets/sprites/castleLeft.png')
-    this.load.image('castleRight', 'assets/sprites/castleRight.png')
-    this.load.image('castleCenter', 'assets/sprites/castleCenter.png')
-
-    // Objects
-    this.load.image('coinGold', 'assets/sprites/coinGold.png')
-    this.load.image('boxItem', 'assets/sprites/boxItem.png')
-    this.load.image('boxEmpty', 'assets/sprites/boxEmpty.png')
-    this.load.image('mushroomRed', 'assets/sprites/mushroomRed.png')
-    this.load.image('flagGreen_up', 'assets/sprites/flagGreen_up.png')
-    this.load.image('flagGreen', 'assets/sprites/flagGreen.png')
-
-    // HUD / UI sprites
-    this.load.image('hud_heartFull', 'assets/sprites/hud_heartFull.png')
-    this.load.image('hud_heartEmpty', 'assets/sprites/hud_heartEmpty.png')
-    this.load.image('hud_coins', 'assets/sprites/hud_coins.png')
-
-    // Backgrounds
-    this.load.image('backgroundForest', 'assets/sprites/backgroundForest.png')
-    this.load.image('backgroundCastle', 'assets/sprites/backgroundCastle.png')
+    // Tiles have a border of repeated pixels
+    TILES.forEach((name) => {
+      this.load.spritesheet(name, SPRITES + name + '.webp', { frameWidth: 140, frameHeight: 156, margin: 2, spacing: 4 })
+    })
 
     // PH6: Audio assets — tech contract 3.4
     this.load.audio(AUDIO_KEY_COIN, AUDIO_PATH_COIN)
@@ -112,87 +68,20 @@ export class PreloadScene extends Phaser.Scene {
   create(): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
 
-    // Create animations for Mario
-    this.anims.create({
-      key: 'mario_idle',
-      frames: [{ key: 'alienGreen_stand' }],
-      frameRate: ANIM_IDLE_FRAMERATE
+    // The hero in the yellow and in the red raincoat
+    ;['hero', 'heroFire'].forEach((name) => {
+      this.addAnimation(name + '_idle', name, [0])
+      this.addAnimation(name + '_walk', name, [1, 2, 3, 2], ANIM_WALK_FRAMERATE)
+      this.addAnimation(name + '_jump', name, [5])
+      this.addAnimation(name + '_fall', name, [6])
+      this.addAnimation(name + '_hurt', name, [7])
     })
+    this.addAnimation('burr_walk', 'burr', [0, 1], ANIM_GOOMBA_WALK_FRAMERATE)
+    this.addAnimation('crab_walk', 'crab', [0, 1], ANIM_KOOPA_WALK_FRAMERATE)
+    this.addAnimation('gopher_walk', 'gopher', [0, 1], MUMMY_FRAME_RATE)
 
-    this.anims.create({
-      key: 'mario_walk',
-      frames: [
-        { key: 'alienGreen_walk1' },
-        { key: 'alienGreen_walk2' }
-      ],
-      frameRate: ANIM_WALK_FRAMERATE,
-      repeat: ANIM_WALK_REPEAT
-    })
-
-    this.anims.create({
-      key: 'mario_jump',
-      frames: [{ key: 'alienGreen_jump' }],
-      frameRate: ANIM_JUMP_FRAMERATE
-    })
-
-    this.anims.create({
-      key: 'mario_die',
-      frames: [{ key: 'alienGreen_hit' }],
-      frameRate: ANIM_DIE_FRAMERATE
-    })
-
-    // PH2: Coin animation (single frame, the spin is a tween in Coin)
-    this.anims.create({
-      key: 'coin_spin',
-      frames: [
-        { key: 'coinGold' }
-      ],
-      frameRate: ANIM_COIN_FRAMERATE,
-      repeat: ANIM_COIN_REPEAT
-    })
-
-    // PH3: Goomba animations
-    this.anims.create({
-      key: 'goomba_walk',
-      frames: [
-        { key: 'slimeWalk1' },
-        { key: 'slimeWalk2' }
-      ],
-      frameRate: ANIM_GOOMBA_WALK_FRAMERATE,
-      repeat: ANIM_WALK_REPEAT
-    })
-
-    this.anims.create({
-      key: 'goomba_dead',
-      frames: [{ key: 'slimeDead' }],
-      frameRate: ANIM_GOOMBA_DEAD_FRAMERATE
-    })
-
-    // PH3: Koopa animations
-    this.anims.create({
-      key: 'koopa_walk',
-      frames: [
-        { key: 'barnacle_move1' },
-        { key: 'barnacle_move2' }
-      ],
-      frameRate: ANIM_KOOPA_WALK_FRAMERATE,
-      repeat: ANIM_WALK_REPEAT
-    })
-
-    this.anims.create({
-      key: 'koopa_shell',
-      frames: [{ key: 'barnacleShell' }],
-      frameRate: ANIM_KOOPA_SHELL_FRAMERATE
-    })
-
-    createBonusTextures(this)
-    createDesertTextures(this)
-    this.anims.create({
-      key: MUMMY_ANIMATION,
-      frames: [{ key: MUMMY_TEXTURE }, { key: MUMMY_STEP_TEXTURE }],
-      frameRate: MUMMY_FRAME_RATE,
-      repeat: -1
-    })
+    this.make.graphics({}, false).fillStyle(0xe8b45e).fillRect(0, 0, 4, 4)
+      .generateTexture(SAND_GRAIN_TEXTURE, 4, 4).destroy()
 
     // PH6: Create SoundManager after preload completion — tech contract 3.4 step 6
     const soundManager = new SoundManager(this)
@@ -200,6 +89,12 @@ export class PreloadScene extends Phaser.Scene {
 
     // Proceed to main menu
     this.scene.start('MainMenuScene')
+  }
+
+  private addAnimation(key: string, texture: string, frames: number[], frameRate: number = 1): void {
+    this.anims.create({
+      key, frames: this.anims.generateFrameNumbers(texture, { frames }), frameRate, repeat: frames.length > 1 ? -1 : 0
+    })
   }
 
   shutdown(): void {

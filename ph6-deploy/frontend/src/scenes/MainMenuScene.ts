@@ -2,6 +2,7 @@
 // Main menu: continue or start, leaderboard, full screen
 
 import Phaser from 'phaser'
+import { addPicture, addText, setupCamera } from '../objects/ui'
 import { loadGame, getBestScore } from '../data/storage'
 import { goToHub, hasHub } from '../hub'
 import { addPrimaryButton, addTextButton } from '../objects/buttons'
@@ -12,18 +13,20 @@ import {
   toggleFullscreenOnRelease
 } from '../fullscreen'
 import {
-  UI_BG_COLOR,
-  UI_TEXT_COLOR,
+  GAME_TITLE,
+  BEST_TEXT,
+  CONTINUE_LEVEL_TEXT,
+  START_TEXT,
+  NEW_GAME_TEXT,
   UI_ACCENT_COLOR,
   MENU_TITLE_FONT_SIZE,
-  MENU_TITLE_X,
+  MENU_X,
   MENU_TITLE_Y,
   MENU_BEST_Y,
   MENU_PRIMARY_Y,
   MENU_ROW_Y,
   MENU_ROW_HEIGHT,
   MENU_NOTE_Y,
-  CENTER_ORIGIN,
   HUD_FONT_SIZE,
   LEADERBOARD_BUTTON_TEXT,
   FULLSCREEN_TEXT,
@@ -40,34 +43,32 @@ export class MainMenuScene extends Phaser.Scene {
 
   create(): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
-    this.cameras.main.setBackgroundColor(UI_BG_COLOR)
-
-    this.add.text(MENU_TITLE_X, MENU_TITLE_Y, 'SUPER MARIO', {
-      fontSize: MENU_TITLE_FONT_SIZE + 'px', color: UI_ACCENT_COLOR, fontStyle: 'bold'
-    }).setOrigin(CENTER_ORIGIN)
+    setupCamera(this)
+    addPicture(this, 'screenMenu')
+    addText(this, MENU_X, MENU_TITLE_Y, GAME_TITLE, MENU_TITLE_FONT_SIZE, UI_ACCENT_COLOR)
 
     const best = getBestScore()
     if (best > 0) {
-      this.addNote(MENU_BEST_Y, 'BEST: ' + best)
+      this.addNote(MENU_BEST_Y, BEST_TEXT + best)
     }
 
     const save = loadGame()
     const primary = (): void => { this.play(save ? { continue: true } : { restart: true }) }
     addPrimaryButton(
-      this, MENU_TITLE_X, MENU_PRIMARY_Y,
-      save ? 'CONTINUE - LEVEL ' + (save.levelIndex + 1) : 'START', primary
+      this, MENU_X, MENU_PRIMARY_Y,
+      save ? CONTINUE_LEVEL_TEXT + (save.levelIndex + 1) : START_TEXT, primary
     )
 
     const rows: [string, () => void][] = []
     if (save) {
-      rows.push(['NEW GAME', () => { this.play({ restart: true }) }])
+      rows.push([NEW_GAME_TEXT, () => { this.play({ restart: true }) }])
     }
     rows.push([LEADERBOARD_BUTTON_TEXT, () => { this.scene.start('LeaderboardScene') }])
     if (canGoFullscreen() && !isInstalledApp()) {
       rows.push([FULLSCREEN_TEXT, toggleFullscreenOnRelease])
     }
     rows.forEach(([label, action], i) => {
-      addTextButton(this, MENU_TITLE_X, MENU_ROW_Y + i * MENU_ROW_HEIGHT, label, action)
+      addTextButton(this, MENU_X, MENU_ROW_Y + i * MENU_ROW_HEIGHT, label, action)
     })
 
     if (hasHub()) {
@@ -91,9 +92,7 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   private addNote(y: number, text: string): void {
-    this.add.text(MENU_TITLE_X, y, text, {
-      fontSize: HUD_FONT_SIZE + 'px', color: UI_TEXT_COLOR, align: 'center'
-    }).setOrigin(CENTER_ORIGIN)
+    addText(this, MENU_X, y, text, HUD_FONT_SIZE)
   }
 
   shutdown(): void {

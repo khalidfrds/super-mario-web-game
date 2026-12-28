@@ -3,24 +3,31 @@
 // GameScene is paused when this scene launches as overlay
 
 import Phaser from 'phaser'
+import { LEVELS } from '../data/levels'
+import { addPicture, addText, setupCamera } from '../objects/ui'
+import { addPrimaryButton } from '../objects/buttons'
 import {
   GAME_WIDTH,
   GAME_HEIGHT,
-  UI_BG_COLOR,
-  UI_TEXT_COLOR,
+  UI_INSET_X,
+  MENU_X,
   UI_ACCENT_COLOR,
   SUCCESS_COLOR,
   SCENE_TITLE_FONT_SIZE,
   SCENE_INFO_FONT_SIZE,
-  SCENE_BUTTON_FONT_SIZE,
   SCENE_INFO_LINE_HEIGHT,
   SCENE_BUTTON_DELAY_MS,
-  CENTER_ORIGIN,
   SCENE_TITLE_Y_DIVISOR,
-  SCENE_LINE_OFFSET_2,
-  SCENE_LINE_OFFSET_3,
-  SCENE_LINE_OFFSET_5
+  SCORE_TEXT,
+  LIVES_TEXT,
+  CONTINUE_TEXT
 } from '../data/gameConfig'
+
+const PICTURE_SHADE = 0.35
+const HERO_X = GAME_WIDTH - UI_INSET_X - 200
+const HERO_Y = 205
+const HERO_SCALE = 1.5
+const JUMP_FRAME = 5
 
 interface LevelCompleteData {
   score: number
@@ -37,79 +44,26 @@ export class LevelCompleteScene extends Phaser.Scene {
   create(data: LevelCompleteData): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
 
-    this.cameras.main.setBackgroundColor(UI_BG_COLOR)
+    setupCamera(this)
+    // The place where the next level is, with the hero jumping into it
+    addPicture(this, 'bg_' + LEVELS[data.nextLevelIndex].backdrop, PICTURE_SHADE)
+    this.add.image(HERO_X, HERO_Y, 'hero', JUMP_FRAME).setScale(HERO_SCALE)
 
-    const centerX = GAME_WIDTH * CENTER_ORIGIN
     const titleY = GAME_HEIGHT / SCENE_TITLE_Y_DIVISOR
+    const lineY = (line: number): number => titleY + SCENE_INFO_LINE_HEIGHT * line
+    addText(this, MENU_X, titleY, 'Уровень пройден!', SCENE_TITLE_FONT_SIZE, SUCCESS_COLOR)
+    addText(this, MENU_X, lineY(1.5), 'Дальше: ' + data.nextLevelName, SCENE_INFO_FONT_SIZE)
+    addText(this, MENU_X, lineY(2.5), SCORE_TEXT + data.score, SCENE_INFO_FONT_SIZE, UI_ACCENT_COLOR)
+    addText(this, MENU_X, lineY(3.5), LIVES_TEXT + data.lives, SCENE_INFO_FONT_SIZE)
 
-    // Title
-    this.add.text(
-      centerX,
-      titleY,
-      'LEVEL COMPLETE!',
-      {
-        fontSize: SCENE_TITLE_FONT_SIZE + 'px',
-        color: SUCCESS_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    // Next level name
-    this.add.text(
-      centerX,
-      titleY + SCENE_INFO_LINE_HEIGHT,
-      'Next Level: ' + data.nextLevelName,
-      {
-        fontSize: SCENE_INFO_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    // Score
-    this.add.text(
-      centerX,
-      titleY + SCENE_INFO_LINE_HEIGHT * SCENE_LINE_OFFSET_2,
-      'Score: ' + data.score.toString(),
-      {
-        fontSize: SCENE_INFO_FONT_SIZE + 'px',
-        color: UI_ACCENT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    // Lives
-    this.add.text(
-      centerX,
-      titleY + SCENE_INFO_LINE_HEIGHT * SCENE_LINE_OFFSET_3,
-      'Lives: ' + data.lives.toString(),
-      {
-        fontSize: SCENE_INFO_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
-
-    // Continue button — delayed to prevent accidental skip
+    // Delayed to prevent accidental skip
     this.time.delayedCall(SCENE_BUTTON_DELAY_MS, () => {
-      const btnText = this.add.text(
-        centerX,
-        titleY + SCENE_INFO_LINE_HEIGHT * SCENE_LINE_OFFSET_5,
-        'CONTINUE',
-        {
-          fontSize: SCENE_BUTTON_FONT_SIZE + 'px',
-          color: UI_TEXT_COLOR,
-          fontStyle: 'bold'
-        }
-      ).setOrigin(CENTER_ORIGIN).setInteractive({ useHandCursor: true })
-
-      btnText.on('pointerover', () => { btnText.setColor(UI_ACCENT_COLOR) })
-      btnText.on('pointerout', () => { btnText.setColor(UI_TEXT_COLOR) })
-
       // Tech contract 4.5: stop LevelComplete → resume GameScene → loadLevel
-      btnText.on('pointerdown', () => {
-        const nextIdx = data.nextLevelIndex
+      addPrimaryButton(this, MENU_X, lineY(5.5), CONTINUE_TEXT, () => {
         this.scene.stop('LevelCompleteScene')
         this.scene.resume('GameScene')
         const gameScene = this.scene.get('GameScene') as Phaser.Scene & { loadLevel: (idx: number) => void }
-        gameScene.loadLevel(nextIdx)
+        gameScene.loadLevel(data.nextLevelIndex)
       })
     })
   }

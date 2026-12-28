@@ -4,9 +4,10 @@
 
 import Phaser from 'phaser'
 import { GameState } from '../data/GameState'
+import { addText, setupCamera } from '../objects/ui'
 import {
-  UI_TEXT_COLOR,
   UI_ACCENT_COLOR,
+  SCORE_TEXT,
   HUD_FONT_SIZE,
   HUD_PADDING,
   HUD_DEPTH,
@@ -33,6 +34,8 @@ import {
   RIGHT_ORIGIN
 } from '../data/gameConfig'
 
+const HUD_TEXT_Y = HUD_PADDING + HUD_FONT_SIZE * CENTER_ORIGIN
+
 export class HUDScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text
   private coinsText!: Phaser.GameObjects.Text
@@ -49,28 +52,21 @@ export class HUDScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
 
     this.heartImages = []
-    this.cameras.main.setBackgroundColor('rgba(0,0,0,0)')
+    setupCamera(this).setBackgroundColor('rgba(0,0,0,0)')
 
     // Score — top left (read from GameState)
-    this.scoreText = this.add.text(
-      UI_INSET_X + HUD_PADDING,
-      HUD_PADDING,
-      'SCORE: ' + GameState.score.toString(),
-      {
-        fontSize: HUD_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setScrollFactor(0).setDepth(HUD_DEPTH)
+    this.scoreText = addText(
+      this, UI_INSET_X + HUD_PADDING, HUD_TEXT_Y, SCORE_TEXT + GameState.score.toString(), HUD_FONT_SIZE
+    ).setOrigin(0, CENTER_ORIGIN).setScrollFactor(0).setDepth(HUD_DEPTH)
 
     // Lives — top center (read from GameState)
     for (let i = 0; i < LIVES_MAX; i++) {
-      const texture = i < GameState.lives ? 'hud_heartFull' : 'hud_heartEmpty'
+      const texture = i < GameState.lives ? 'heart' : 'heartEmpty'
       const heart = this.add.image(
         HUD_HEARTS_X + i * HUD_HEART_SPACING,
-        HUD_PADDING + HUD_FONT_SIZE * CENTER_ORIGIN,
+        HUD_TEXT_Y,
         texture
-      ).setScrollFactor(0).setDepth(HUD_DEPTH)
+      ).setOrigin(0, CENTER_ORIGIN).setScrollFactor(0).setDepth(HUD_DEPTH)
       heart.setScale(HUD_ICON_SIZE / heart.width)
       heart.setVisible(i < Math.max(LIVES_START, GameState.lives))
       this.heartImages.push(heart)
@@ -79,33 +75,19 @@ export class HUDScene extends Phaser.Scene {
     // Coins
     this.add.image(
       HUD_COINS_X,
-      HUD_PADDING + HUD_FONT_SIZE * CENTER_ORIGIN,
-      'hud_coins'
+      HUD_TEXT_Y,
+      'coin'
     ).setDisplaySize(HUD_ICON_SIZE, HUD_ICON_SIZE).setScrollFactor(0).setDepth(HUD_DEPTH)
 
-    this.coinsText = this.add.text(
-      HUD_COINS_X + HUD_PADDING + HUD_COINS_ICON_OFFSET,
-      HUD_PADDING,
-      'x' + GameState.coins.toString(),
-      {
-        fontSize: HUD_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setScrollFactor(0).setDepth(HUD_DEPTH)
+    this.coinsText = addText(
+      this, HUD_COINS_X + HUD_PADDING + HUD_COINS_ICON_OFFSET, HUD_TEXT_Y, 'x' + GameState.coins.toString(), HUD_FONT_SIZE
+    ).setOrigin(0, CENTER_ORIGIN).setScrollFactor(0).setDepth(HUD_DEPTH)
 
     // Timer — top right, left of the pause button
     this.timerValue = LEVEL_TIMER_START
-    this.timerText = this.add.text(
-      GAME_WIDTH - UI_INSET_X - HUD_PADDING - HUD_PAUSE_BTN_SIZE - HUD_PADDING,
-      HUD_PADDING,
-      this.formatTimer(this.timerValue),
-      {
-        fontSize: HUD_FONT_SIZE + 'px',
-        color: UI_ACCENT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(RIGHT_ORIGIN, 0).setScrollFactor(0).setDepth(HUD_DEPTH)
+    this.timerText = addText(
+      this, GAME_WIDTH - UI_INSET_X - HUD_PADDING - HUD_PAUSE_BTN_SIZE - HUD_PADDING, HUD_TEXT_Y, this.formatTimer(this.timerValue), HUD_FONT_SIZE, UI_ACCENT_COLOR
+    ).setOrigin(RIGHT_ORIGIN, CENTER_ORIGIN).setScrollFactor(0).setDepth(HUD_DEPTH)
 
     this.createPauseButton()
 
@@ -113,7 +95,7 @@ export class HUDScene extends Phaser.Scene {
     const gameScene = this.scene.get('GameScene')
 
     gameScene.events.on('scoreChanged', (score: number) => {
-      this.scoreText.setText('SCORE: ' + score.toString())
+      this.scoreText.setText(SCORE_TEXT + score.toString())
     }, this)
 
     gameScene.events.on('coinsChanged', (coins: number) => {
@@ -138,7 +120,7 @@ export class HUDScene extends Phaser.Scene {
   // Pause button — the only way to pause on touch devices
   private createPauseButton(): void {
     const x = GAME_WIDTH - UI_INSET_X - HUD_PADDING - HUD_PAUSE_BTN_SIZE * CENTER_ORIGIN
-    const y = HUD_PADDING + HUD_FONT_SIZE * CENTER_ORIGIN
+    const y = HUD_TEXT_Y
 
     this.add.rectangle(x, y, HUD_PAUSE_BTN_SIZE, HUD_PAUSE_BTN_SIZE, 0, HUD_PAUSE_BTN_ALPHA)
       .setDepth(HUD_DEPTH)
@@ -204,9 +186,9 @@ export class HUDScene extends Phaser.Scene {
       // Hearts beyond the starting three appear only while owned
       this.heartImages[i].setVisible(i < Math.max(LIVES_START, lives))
       if (i < lives) {
-        this.heartImages[i].setTexture('hud_heartFull')
+        this.heartImages[i].setTexture('heart')
       } else {
-        this.heartImages[i].setTexture('hud_heartEmpty')
+        this.heartImages[i].setTexture('heartEmpty')
       }
     }
   }

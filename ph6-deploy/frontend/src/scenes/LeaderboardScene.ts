@@ -2,10 +2,10 @@
 // PH6: Top-10 leaderboard from API — tech contract 4.6/4.7, 6.4
 
 import Phaser from 'phaser'
+import { addPicture, addText, setupCamera } from '../objects/ui'
 import {
   GAME_WIDTH,
   GAME_HEIGHT,
-  UI_BG_COLOR,
   UI_TEXT_COLOR,
   UI_ACCENT_COLOR,
   DANGER_COLOR,
@@ -40,44 +40,19 @@ export class LeaderboardScene extends Phaser.Scene {
   create(): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
 
-    this.cameras.main.setBackgroundColor(UI_BG_COLOR)
+    setupCamera(this)
+    addPicture(this, 'screenMenu', 0.6)
 
     const centerX = GAME_WIDTH * CENTER_ORIGIN
 
     // Title
-    this.add.text(
-      centerX,
-      LEADERBOARD_TITLE_Y_OFFSET,
-      'LEADERBOARD',
-      {
-        fontSize: LEADERBOARD_TITLE_FONT_SIZE + 'px',
-        color: UI_ACCENT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN)
+    addText(this, centerX, LEADERBOARD_TITLE_Y_OFFSET, 'Таблица рекордов', LEADERBOARD_TITLE_FONT_SIZE, UI_ACCENT_COLOR)
 
     // Tech contract 4.6 step 2: render loading state
-    const loadingText = this.add.text(
-      centerX,
-      GAME_HEIGHT * CENTER_ORIGIN,
-      API_LOADING_TEXT,
-      {
-        fontSize: LEADERBOARD_ENTRY_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR
-      }
-    ).setOrigin(CENTER_ORIGIN)
+    const loadingText = addText(this, centerX, GAME_HEIGHT * CENTER_ORIGIN, API_LOADING_TEXT, LEADERBOARD_ENTRY_FONT_SIZE)
 
     // Back to Menu button — tech contract 4.7 step 5: keep navigation available
-    const backText = this.add.text(
-      centerX,
-      LEADERBOARD_BACK_BUTTON_Y,
-      BACK_TO_MENU_TEXT,
-      {
-        fontSize: SCENE_BUTTON_FONT_SIZE + 'px',
-        color: UI_TEXT_COLOR,
-        fontStyle: 'bold'
-      }
-    ).setOrigin(CENTER_ORIGIN).setInteractive({ useHandCursor: true })
+    const backText = addText(this, centerX, LEADERBOARD_BACK_BUTTON_Y, BACK_TO_MENU_TEXT, SCENE_BUTTON_FONT_SIZE).setInteractive({ useHandCursor: true })
 
     backText.on('pointerover', () => { backText.setColor(UI_ACCENT_COLOR) })
     backText.on('pointerout', () => { backText.setColor(UI_TEXT_COLOR) })
@@ -107,74 +82,23 @@ export class LeaderboardScene extends Phaser.Scene {
         loadingText.destroy()
 
         // Column headers
-        this.add.text(
-          LEADERBOARD_RANK_X,
-          LEADERBOARD_LIST_START_Y - LEADERBOARD_ENTRY_LINE_HEIGHT,
-          '#',
-          {
-            fontSize: LEADERBOARD_ENTRY_FONT_SIZE + 'px',
-            color: UI_ACCENT_COLOR,
-            fontStyle: 'bold'
-          }
-        ).setOrigin(CENTER_ORIGIN)
+        addText(this, LEADERBOARD_RANK_X, LEADERBOARD_LIST_START_Y - LEADERBOARD_ENTRY_LINE_HEIGHT, '#', LEADERBOARD_ENTRY_FONT_SIZE, UI_ACCENT_COLOR)
 
-        this.add.text(
-          LEADERBOARD_NAME_X,
-          LEADERBOARD_LIST_START_Y - LEADERBOARD_ENTRY_LINE_HEIGHT,
-          'NAME',
-          {
-            fontSize: LEADERBOARD_ENTRY_FONT_SIZE + 'px',
-            color: UI_ACCENT_COLOR,
-            fontStyle: 'bold'
-          }
-        )
+        addText(this, LEADERBOARD_NAME_X, LEADERBOARD_LIST_START_Y - LEADERBOARD_ENTRY_LINE_HEIGHT, 'Имя', LEADERBOARD_ENTRY_FONT_SIZE, UI_ACCENT_COLOR).setOrigin(0)
 
-        this.add.text(
-          LEADERBOARD_SCORE_X,
-          LEADERBOARD_LIST_START_Y - LEADERBOARD_ENTRY_LINE_HEIGHT,
-          'SCORE',
-          {
-            fontSize: LEADERBOARD_ENTRY_FONT_SIZE + 'px',
-            color: UI_ACCENT_COLOR,
-            fontStyle: 'bold'
-          }
-        ).setOrigin(CENTER_ORIGIN)
+        addText(this, LEADERBOARD_SCORE_X, LEADERBOARD_LIST_START_Y - LEADERBOARD_ENTRY_LINE_HEIGHT, 'Счёт', LEADERBOARD_ENTRY_FONT_SIZE, UI_ACCENT_COLOR)
 
         rows.forEach((row) => {
           const rowY = LEADERBOARD_LIST_START_Y + (row.rank - RANK_INDEX_OFFSET) * LEADERBOARD_ENTRY_LINE_HEIGHT
 
           // Rank
-          this.add.text(
-            LEADERBOARD_RANK_X,
-            rowY,
-            row.rank.toString(),
-            {
-              fontSize: LEADERBOARD_ENTRY_FONT_SIZE + 'px',
-              color: UI_TEXT_COLOR
-            }
-          ).setOrigin(CENTER_ORIGIN)
+          addText(this, LEADERBOARD_RANK_X, rowY, row.rank.toString(), LEADERBOARD_ENTRY_FONT_SIZE)
 
           // Name
-          this.add.text(
-            LEADERBOARD_NAME_X,
-            rowY,
-            row.name,
-            {
-              fontSize: LEADERBOARD_ENTRY_FONT_SIZE + 'px',
-              color: UI_TEXT_COLOR
-            }
-          )
+          addText(this, LEADERBOARD_NAME_X, rowY, row.name, LEADERBOARD_ENTRY_FONT_SIZE).setOrigin(0)
 
           // Score
-          this.add.text(
-            LEADERBOARD_SCORE_X,
-            rowY,
-            row.score.toString(),
-            {
-              fontSize: LEADERBOARD_ENTRY_FONT_SIZE + 'px',
-              color: UI_ACCENT_COLOR
-            }
-          ).setOrigin(CENTER_ORIGIN)
+          addText(this, LEADERBOARD_SCORE_X, rowY, row.score.toString(), LEADERBOARD_ENTRY_FONT_SIZE, UI_ACCENT_COLOR)
         })
       })
       .catch(() => {

@@ -2,8 +2,9 @@
 // Shared menu buttons
 
 import Phaser from 'phaser'
+import { addText } from './ui'
 import {
-  UI_BG_COLOR,
+  UI_OUTLINE_COLOR,
   UI_TEXT_COLOR,
   UI_ACCENT_COLOR,
   MENU_BUTTON_FONT_SIZE,
@@ -12,21 +13,22 @@ import {
   MENU_BUTTON_RADIUS,
   MENU_BUTTON_DEPTH,
   SCENE_INFO_FONT_SIZE,
-  CENTER_ORIGIN,
   FULL_ALPHA
 } from '../data/gameConfig'
+
+const BUTTON_EDGE_COLOR = 0x5a3512
 
 // Gold button for the main action
 export function addPrimaryButton(
   scene: Phaser.Scene, x: number, y: number, label: string, onPress: () => void
 ): void {
-  const text = scene.add.text(x, y, label, {
-    fontSize: MENU_BUTTON_FONT_SIZE + 'px', color: UI_BG_COLOR, fontStyle: 'bold'
-  }).setOrigin(CENTER_ORIGIN).setDepth(MENU_BUTTON_DEPTH)
+  const text = addText(scene, x, y, label, MENU_BUTTON_FONT_SIZE, UI_OUTLINE_COLOR).setStroke(UI_OUTLINE_COLOR, 0).setDepth(MENU_BUTTON_DEPTH)
   const width = text.width + MENU_BUTTON_PADDING_X * 2
   const height = text.height + MENU_BUTTON_PADDING_Y * 2
 
   scene.add.graphics()
+    .fillStyle(BUTTON_EDGE_COLOR, FULL_ALPHA)
+    .fillRoundedRect(x - width / 2 - 3, y - height / 2 - 3, width + 6, height + 10, MENU_BUTTON_RADIUS + 3)
     .fillStyle(Phaser.Display.Color.HexStringToColor(UI_ACCENT_COLOR).color, FULL_ALPHA)
     .fillRoundedRect(x - width / 2, y - height / 2, width, height, MENU_BUTTON_RADIUS)
   scene.add.zone(x, y, width, height)
@@ -38,9 +40,7 @@ export function addPrimaryButton(
 export function addTextButton(
   scene: Phaser.Scene, x: number, y: number, label: string, onPress: () => void
 ): Phaser.GameObjects.Text {
-  const text = scene.add.text(x, y, label, {
-    fontSize: SCENE_INFO_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
-  }).setOrigin(CENTER_ORIGIN).setPadding(12, 8).setInteractive({ useHandCursor: true })
+  const text = addText(scene, x, y, label, SCENE_INFO_FONT_SIZE).setPadding(12, 8).setInteractive({ useHandCursor: true })
   text.on('pointerover', () => { text.setColor(UI_ACCENT_COLOR) })
   text.on('pointerout', () => { text.setColor(UI_TEXT_COLOR) })
   text.on('pointerdown', onPress)

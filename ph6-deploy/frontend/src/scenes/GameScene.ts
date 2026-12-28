@@ -4,6 +4,8 @@
 
 import Phaser from 'phaser'
 import { Player } from '../objects/Player'
+import { addText, setupCamera } from '../objects/ui'
+import { puff } from '../objects/sprites'
 import { Coin } from '../objects/Coin'
 import { Goomba } from '../objects/Goomba'
 import { Snake } from '../objects/Snake'
@@ -29,7 +31,6 @@ import {
   PLAYER_START_Y,
   DEATH_BOUNDARY_OFFSET,
   CAMERA_DEADZONE_WIDTH,
-  CAMERA_DEADZONE_HEIGHT,
   DEATH_RESTART_DELAY_MS,
   COIN_SCORE,
   GOOMBA_STOMP_SCORE,
@@ -44,11 +45,8 @@ import {
   LEVEL_TRANSITION_DELAY_MS,
   CHECKPOINT_LINE_WIDTH,
   CHECKPOINT_LINE_HEIGHT,
-  CHECKPOINT_COLOR_INACTIVE,
-  CHECKPOINT_COLOR_ACTIVE,
   FLAGPOLE_HITBOX_W,
   FLAGPOLE_HITBOX_H,
-  FULL_ALPHA,
   BLINK_PHASE_MODULO,
   CHECKPOINT_ZONE_WIDTH_MULTIPLIER,
   NEXT_LEVEL_OFFSET,
@@ -57,7 +55,9 @@ import {
   BONUS_KILL_SCORE,
   FIREBALL_MAX,
   TILE_SIZE,
-  BOSS_ORB_TEXTURE,
+  BOSS_ORB_RADIUS,
+  BOSS_DIZZY_MS,
+  ART_SCALE,
   BOSS_ORB_SPEED,
   BOSS_ORB_HEIGHT,
   BOSS_ORB_LIFETIME_MS,
@@ -90,7 +90,6 @@ import {
   RUN_WARNING_MS,
   CHASE_SHAKE_MS,
   CHASE_SHAKE_INTENSITY,
-  UI_TEXT_COLOR,
   CENTER_ORIGIN,
   SOUND_MANAGER_KEY,
   MUSIC_BOSS
@@ -134,7 +133,7 @@ export class GameScene extends Phaser.Scene {
   private checkpointActivated: boolean = false
   private checkpointX: number = 0
   private checkpointZone: Phaser.GameObjects.Zone | null = null
-  private checkpointVisual: Phaser.GameObjects.Rectangle | null = null
+  private checkpointVisual: Phaser.GameObjects.Image | null = null
 
   // PH5: Flagpole
   private flagpoleZone: Phaser.GameObjects.Zone | null = null
@@ -180,6 +179,9 @@ export class GameScene extends Phaser.Scene {
     this.bestBeforeRun = getBestScore()
 
     this.isMobile = this.registry.get('isMobile') as boolean
+    setupCamera(this)
+    // After the physics has moved the player
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.followPlayer, this)
 
     // Player — created once, persists across loadLevel calls
     this.player = new Player(this, PLAYER_START_X, PLAYER_START_Y)
@@ -247,8 +249,12 @@ export class GameScene extends Phaser.Scene {
     // Step 11: recreate platforms
     this.platforms = this.physics.add.staticGroup()
     level.platforms.forEach((p) => {
-      const tile = this.platforms.create(p.x, p.y, p.tileType) as Phaser.Physics.Arcade.Sprite
-      tile.refreshBody()
+      const tile = this.platforms.create(p.x, p.y, p.tileType + 'Tiles', p.frame) as Phaser.Physics.Arcade.Sprite
+      // Grass rises above the body. x and y stay in the middle of the body
+      tile.setScale(ART_SCALE)
+      tile.setOrigin(CENTER_ORIGIN, 1 - TILE_SIZE * CENTER_ORIGIN / tile.displayHeight).refreshBody()
+      ;(tile.body as Phaser.Physics.Arcade.StaticBody)
+        .setSize(TILE_SIZE, TILE_SIZE, false).setOffset(0, tile.displayHeight - TILE_SIZE)
     })
 
     this.movingPlatforms = level.movingPlatforms.map((data) => new MovingPlatform(this, data))
@@ -257,9 +263,7 @@ export class GameScene extends Phaser.Scene {
     if (levelIndex === 0 || level.hint) {
       const controls = this.isMobile ? HINT_TEXT_MOBILE : HINT_TEXT_DESKTOP
       const text = level.hint ?? controls
-      this.hint = this.add.text(HINT_X, HINT_Y, text, {
-        fontSize: HINT_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
-      }).setOrigin(CENTER_ORIGIN)
+      this.hint = addText(this, HINT_X, HINT_Y, text, HINT_FONT_SIZE)
     }
 
     // Step 12: recreate coins
@@ -337,10 +341,8 @@ export class GameScene extends Phaser.Scene {
     recordScore(GameState.score)
     this.player.activateSpawnProtection()
 
-    // Step 20: update camera bounds
-    this.cameras.main.startFollow(this.player, true)
-    this.cameras.main.setBounds(0, 0, level.width, GAME_HEIGHT)
-    this.cameras.main.setDeadzone(CAMERA_DEADZONE_WIDTH, CAMERA_DEADZONE_HEIGHT)
+    // Step 20: the camera starts from the left edge
+    this.cameras.main.setScroll(0, 0)
 
     // Step 21-22: Score and Lives unchanged (carried over via GameState)
 
@@ -373,15 +375,8 @@ export class GameScene extends Phaser.Scene {
       return
     }
 
-    // Visual: colored rectangle (line)
-    this.checkpointVisual = this.add.rectangle(
-      cpX,
-      GAME_HEIGHT - CHECKPOINT_LINE_HEIGHT,
-      CHECKPOINT_LINE_WIDTH,
-      CHECKPOINT_LINE_HEIGHT,
-      CHECKPOINT_COLOR_INACTIVE,
-      FULL_ALPHA
-    )
+    this.checkpointVisual = this.add.image(cpX, GAME_HEIGHT - TILE_SIZE, 'lantern', 0)
+      .setOrigin(CENTER_ORIGIN, 1).setScale(ART_SCALE)
 
     // Overlap zone for detection
     this.checkpointZone = this.add.zone(cpX, GAME_HEIGHT - CHECKPOINT_LINE_HEIGHT / BLINK_PHASE_MODULO, CHECKPOINT_LINE_WIDTH * CHECKPOINT_ZONE_WIDTH_MULTIPLIER, CHECKPOINT_LINE_HEIGHT)
@@ -399,7 +394,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Visual: flagpole sprite
-    this.flagpoleSprite = this.add.image(fpX, GAME_HEIGHT - FLAGPOLE_HITBOX_H, 'flagGreen_up')
+    this.flagpoleSprite = this.add.image(fpX, GAME_HEIGHT - TILE_SIZE, 'flag', 0)
+      .setOrigin(CENTER_ORIGIN, 1).setScale(ART_SCALE)
 
     // Overlap zone
     this.flagpoleZone = this.add.zone(fpX, GAME_HEIGHT - FLAGPOLE_HITBOX_H / BLINK_PHASE_MODULO, FLAGPOLE_HITBOX_W, FLAGPOLE_HITBOX_H)
@@ -522,7 +518,7 @@ export class GameScene extends Phaser.Scene {
     this.bossOrbs = this.physics.add.group({ allowGravity: false })
     for (let row = 0; row < BOSS_GATE_TILES; row++) {
       const y = GAME_HEIGHT - TILE_SIZE * (row + 1) - TILE_SIZE * CENTER_ORIGIN
-      this.bossGate.push(this.add.image(data.gateX, y, 'castleCenter'))
+      this.bossGate.push(this.add.image(data.gateX, y, 'gate').setScale(ART_SCALE))
     }
     // One tall body: a player could climb the seams between separate stones and skip the fight
     this.bossGateBlock = this.add.zone(data.gateX, -TILE_SIZE, TILE_SIZE, GAME_HEIGHT * 2)
@@ -547,9 +543,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showRunWarning(): void {
-    const warning = this.add.text(GAME_WIDTH * CENTER_ORIGIN, RUN_WARNING_Y, this.isMobile ? RUN_TEXT_MOBILE : RUN_TEXT_DESKTOP, {
-      fontSize: RUN_WARNING_FONT_SIZE + 'px', color: UI_ACCENT_COLOR, fontStyle: 'bold'
-    }).setOrigin(CENTER_ORIGIN).setScrollFactor(0).setDepth(FOREGROUND_DEPTH + 1)
+    const warning = addText(
+      this, GAME_WIDTH * CENTER_ORIGIN, RUN_WARNING_Y, this.isMobile ? RUN_TEXT_MOBILE : RUN_TEXT_DESKTOP,
+      RUN_WARNING_FONT_SIZE, UI_ACCENT_COLOR
+    ).setScrollFactor(0).setDepth(FOREGROUND_DEPTH + 1)
     this.tweens.add({
       targets: warning, alpha: 0, delay: RUN_WARNING_MS, duration: POPUP_DURATION_MS,
       onComplete: () => { warning.destroy() }
@@ -624,7 +621,7 @@ export class GameScene extends Phaser.Scene {
     this.soundManager?.playMusic(LEVELS[GameState.currentLevelIndex].music)
     this.bossOrbs?.clear(true, true)
     this.tweens.add({
-      targets: boss, scaleY: 0, y: boss.y + boss.displayHeight * CENTER_ORIGIN, alpha: 0, duration: BOSS_DEATH_MS
+      targets: boss, alpha: 0, delay: BOSS_DIZZY_MS, duration: BOSS_DEATH_MS
     })
 
     // Open the way to the flag
@@ -637,8 +634,10 @@ export class GameScene extends Phaser.Scene {
 
   private handleBossSpit(x: number, groundY: number, direction: number): void {
     if (!this.bossOrbs) { return }
-    const orb = this.bossOrbs.create(x, groundY - BOSS_ORB_HEIGHT, BOSS_ORB_TEXTURE) as Phaser.Physics.Arcade.Sprite
-    orb.setCircle(orb.width * CENTER_ORIGIN)
+    const orb = this.bossOrbs.create(x, groundY - BOSS_ORB_HEIGHT, 'bubble') as Phaser.Physics.Arcade.Sprite
+    orb.setScale(ART_SCALE)
+    const radius = BOSS_ORB_RADIUS / ART_SCALE
+    orb.setCircle(radius, orb.width * CENTER_ORIGIN - radius, orb.height * CENTER_ORIGIN - radius)
     orb.setVelocityX(direction * BOSS_ORB_SPEED)
     this.time.delayedCall(BOSS_ORB_LIFETIME_MS, () => { orb.destroy() })
   }
@@ -676,7 +675,6 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     // World scenery keeps moving during the death animation
     this.movingPlatforms.forEach((platform) => { platform.update() })
-    this.backdrop?.update()
 
     if (this.isGameOver || this.isDying || this.isLevelCompleting) {
       return
@@ -716,6 +714,17 @@ export class GameScene extends Phaser.Scene {
     })
   }
 
+  // The player moves freely in the middle of the screen, then the camera goes along
+  private followPlayer(): void {
+    const camera = this.cameras.main
+    const freedom = CAMERA_DEADZONE_WIDTH * CENTER_ORIGIN
+    const middle = camera.scrollX + GAME_WIDTH * CENTER_ORIGIN
+    const target = Phaser.Math.Clamp(middle, this.player.x - freedom, this.player.x + freedom)
+    const end = LEVELS[GameState.currentLevelIndex].width - GAME_WIDTH
+    camera.setScroll(Phaser.Math.Clamp(target - GAME_WIDTH * CENTER_ORIGIN, 0, end), 0)
+    this.backdrop?.update()
+  }
+
   // ══════════════════════════════════════════════════════════════════════
   // PH5: PAUSE — tech contract 4.3 / 4.4
   // ══════════════════════════════════════════════════════════════════════
@@ -752,6 +761,7 @@ export class GameScene extends Phaser.Scene {
     this.isLevelCompleting = true
     this.pendingLevelTransition = true
     this.flagpoleTriggered = true
+    this.flagpoleSprite?.setFrame(1)
 
     // Stop player movement
     this.player.setVelocityX(0)
@@ -819,10 +829,8 @@ export class GameScene extends Phaser.Scene {
     this.checkpointActivated = true
     this.checkpointX = LEVELS[GameState.currentLevelIndex].checkpointX
 
-    // Visual change: inactive (green) → active (white)
-    if (this.checkpointVisual) {
-      this.checkpointVisual.setFillStyle(CHECKPOINT_COLOR_ACTIVE, FULL_ALPHA)
-    }
+    // The lantern lights up
+    this.checkpointVisual?.setFrame(1)
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -853,7 +861,7 @@ export class GameScene extends Phaser.Scene {
       if (GameState.lives < LIVES_MAX) {
         GameState.lives++
         this.events.emit('livesChanged', GameState.lives)
-        this.showPopup(this.player.x, this.player.y, '1UP')
+        this.showPopup(this.player.x, this.player.y, '+1 жизнь')
       } else {
         GameState.score += LIFE_BONUS_SCORE
         this.showPopup(this.player.x, this.player.y, '+' + LIFE_BONUS_SCORE)
@@ -866,9 +874,7 @@ export class GameScene extends Phaser.Scene {
 
   // Short text that floats up from a point in the world
   private showPopup(x: number, y: number, text: string): void {
-    const popup = this.add.text(x, y - POPUP_RISE, text, {
-      fontSize: POPUP_FONT_SIZE + 'px', color: UI_TEXT_COLOR, fontStyle: 'bold'
-    }).setOrigin(CENTER_ORIGIN)
+    const popup = addText(this, x, y - POPUP_RISE, text, POPUP_FONT_SIZE)
     this.tweens.add({
       targets: popup,
       y: popup.y - POPUP_RISE,
@@ -899,6 +905,7 @@ export class GameScene extends Phaser.Scene {
   // Fireball or star kill
   private defeatEnemy(enemy: Enemy): void {
     enemy.defeat()
+    puff(this, enemy.x, enemy.y)
     this.awardEnemyScore(enemy, BONUS_KILL_SCORE)
     this.soundManager?.playStomp()
   }
@@ -1151,9 +1158,6 @@ export class GameScene extends Phaser.Scene {
       if (block.getContent() !== 'coin') { block.resetBlock() }
     })
 
-    // Camera follow
-    this.cameras.main.startFollow(this.player, true)
-
     // Reset timer
     this.events.emit('timerReset')
   }
@@ -1163,6 +1167,7 @@ export class GameScene extends Phaser.Scene {
   // ══════════════════════════════════════════════════════════════════════
 
   shutdown(): void {
+    this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.followPlayer, this)
     this.events.off('playerDied', this.handlePlayerDeath, this)
     this.events.off('playerDamaged', this.handlePlayerDamaged, this)
     this.events.off('timerExpired', this.handleTimerExpired, this)

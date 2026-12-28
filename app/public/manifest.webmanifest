@@ -1,7 +1,7 @@
 {
   "name": "Наши игры",
   "short_name": "Наши игры",
-  "description": "Ниндзя света и Супер Марио в одном приложении",
+  "description": "Ниндзя света, Клякса и Енот Тоша в одном приложении",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
@@ -22,6 +22,6 @@
   ],
   "shortcuts": [
     { "name": "Ниндзя света", "url": "./ninja/", "icons": [{ "src": "icons/ninja-96.png", "sizes": "96x96", "type": "image/png" }] },
-    { "name": "Супер Марио", "url": "./mario/", "icons": [{ "src": "icons/mario-96.png", "sizes": "96x96", "type": "image/png" }] }
+    { "name": "Енот Тоша", "url": "./mario/", "icons": [{ "src": "icons/mario-96.png", "sizes": "96x96", "type": "image/png" }] }
   ]
 }

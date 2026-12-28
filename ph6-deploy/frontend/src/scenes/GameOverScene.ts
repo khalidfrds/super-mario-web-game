@@ -2,14 +2,13 @@
 // Game Over screen: score, personal best, continue from the reached level
 
 import Phaser from 'phaser'
+import { addPicture, addText, setupCamera } from '../objects/ui'
 import { loadGame, getBestScore } from '../data/storage'
 import { addPrimaryButton, addTextButton } from '../objects/buttons'
 import {
-  UI_BG_COLOR,
-  UI_TEXT_COLOR,
+  MENU_X,
   UI_ACCENT_COLOR,
   DANGER_COLOR,
-  GAME_WIDTH,
   GAMEOVER_TITLE_FONT_SIZE,
   GAMEOVER_SCORE_FONT_SIZE,
   GAMEOVER_TITLE_Y,
@@ -17,7 +16,10 @@ import {
   GAMEOVER_BEST_Y,
   GAMEOVER_BUTTON_Y,
   GAMEOVER_MENU_Y,
-  CENTER_ORIGIN,
+  SCORE_TEXT,
+  BEST_TEXT,
+  CONTINUE_LEVEL_TEXT,
+  NEW_GAME_TEXT,
   BACK_TO_MENU_TEXT,
   NEW_RECORD_TEXT
 } from '../data/gameConfig'
@@ -29,28 +31,25 @@ export class GameOverScene extends Phaser.Scene {
 
   create(data: { score: number; isRecord: boolean }): void {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this)
-    this.cameras.main.setBackgroundColor(UI_BG_COLOR)
-    const x = GAME_WIDTH * CENTER_ORIGIN
+    setupCamera(this)
+    addPicture(this, 'screenOver')
 
-    this.add.text(x, GAMEOVER_TITLE_Y, 'GAME OVER', {
-      fontSize: GAMEOVER_TITLE_FONT_SIZE + 'px', color: DANGER_COLOR, fontStyle: 'bold'
-    }).setOrigin(CENTER_ORIGIN)
-    this.add.text(x, GAMEOVER_SCORE_Y, 'SCORE: ' + data.score, {
-      fontSize: GAMEOVER_SCORE_FONT_SIZE + 'px', color: UI_TEXT_COLOR
-    }).setOrigin(CENTER_ORIGIN)
-    this.add.text(x, GAMEOVER_BEST_Y, data.isRecord ? NEW_RECORD_TEXT : 'BEST: ' + getBestScore(), {
-      fontSize: GAMEOVER_SCORE_FONT_SIZE + 'px', color: UI_ACCENT_COLOR
-    }).setOrigin(CENTER_ORIGIN)
+    addText(this, MENU_X, GAMEOVER_TITLE_Y, 'Игра окончена', GAMEOVER_TITLE_FONT_SIZE, DANGER_COLOR)
+    addText(this, MENU_X, GAMEOVER_SCORE_Y, SCORE_TEXT + data.score, GAMEOVER_SCORE_FONT_SIZE)
+    addText(
+      this, MENU_X, GAMEOVER_BEST_Y, data.isRecord ? NEW_RECORD_TEXT : BEST_TEXT + getBestScore(),
+      GAMEOVER_SCORE_FONT_SIZE, UI_ACCENT_COLOR
+    )
 
     const save = loadGame()
     const primary = (): void => {
       this.scene.start('GameScene', save ? { continue: true } : { restart: true })
     }
     addPrimaryButton(
-      this, x, GAMEOVER_BUTTON_Y,
-      save ? 'CONTINUE - LEVEL ' + (save.levelIndex + 1) : 'RESTART', primary
+      this, MENU_X, GAMEOVER_BUTTON_Y,
+      save ? CONTINUE_LEVEL_TEXT + (save.levelIndex + 1) : NEW_GAME_TEXT, primary
     )
-    addTextButton(this, x, GAMEOVER_MENU_Y, BACK_TO_MENU_TEXT, () => { this.scene.start('MainMenuScene') })
+    addTextButton(this, MENU_X, GAMEOVER_MENU_Y, BACK_TO_MENU_TEXT, () => { this.scene.start('MainMenuScene') })
 
     // Keyboard shortcut — SPACE or ENTER presses the main button
     this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE).on('down', primary)

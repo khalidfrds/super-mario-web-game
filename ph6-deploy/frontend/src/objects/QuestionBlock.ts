@@ -16,7 +16,8 @@ import {
   MUSHROOM_H,
   MUSHROOM_EMERGE_HEIGHT,
   MUSHROOM_EMERGE_DURATION_MS,
-  MUSHROOM_SPEED
+  MUSHROOM_SPEED,
+  ART_SCALE
 } from '../data/gameConfig'
 import { PowerUp } from './PowerUp'
 
@@ -35,7 +36,7 @@ export class QuestionBlock extends Phaser.Physics.Arcade.Sprite {
     y: number,
     content: BlockContent
   ) {
-    super(scene, x, y, 'boxItem')
+    super(scene, x, y, 'crate')
 
     this.gameScene = scene
     this.content = content
@@ -117,7 +118,7 @@ export class QuestionBlock extends Phaser.Physics.Arcade.Sprite {
         this.spawnContent()
 
         // 3. switch to empty visual
-        this.setTexture('boxEmpty')
+        this.setTexture('crateEmpty')
 
         // 4. state = empty
         this.currentState = 'empty'
@@ -139,8 +140,7 @@ export class QuestionBlock extends Phaser.Physics.Arcade.Sprite {
   // Tech contract 4.3: spawn temporary coin visual
   private spawnCoin(): void {
     // Create temporary visual coin above block
-    const coinVisual = this.scene.add.sprite(this.x, this.y, 'coinGold')
-    coinVisual.play('coin_spin')
+    const coinVisual = this.scene.add.image(this.x, this.y, 'coin').setScale(ART_SCALE)
 
     // Tween coin upward then destroy
     this.scene.tweens.add({
@@ -220,7 +220,7 @@ export class QuestionBlock extends Phaser.Physics.Arcade.Sprite {
     this.scene.tweens.killTweensOf(this)
     this.currentState = 'active'
     this.isBumping = false
-    this.setTexture('boxItem')
+    this.setTexture('crate')
     this.setPosition(this.startX, this.startY)
 
     // Re-sync StaticBody

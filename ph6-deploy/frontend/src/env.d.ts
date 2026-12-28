@@ -12,3 +12,9 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+// Vite gives the address of the file
+declare module '*.woff2' {
+  const url: string
+  export default url
+}

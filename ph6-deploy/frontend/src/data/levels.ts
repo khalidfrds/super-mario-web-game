@@ -11,8 +11,6 @@ import {
   TILE_SIZE,
   GAME_HEIGHT,
   CENTER_ORIGIN,
-  SINGLE_TILE,
-  TILE_LAST_OFFSET,
   LEVEL_1_ID,
   LEVEL_1_WIDTH,
   ROW_ABOVE_GROUND,
@@ -92,19 +90,12 @@ function createGroundPlatform(
 ): PlatformData[] {
   const tiles: PlatformData[] = []
   for (let i = 0; i < tileCount; i++) {
-    let tileType = prefix + 'Mid'
-    if (tileCount === SINGLE_TILE) {
-      tileType = prefix + 'Center'
-    } else if (i === 0) {
-      tileType = prefix + 'Left'
-    } else if (i === tileCount - TILE_LAST_OFFSET) {
-      tileType = prefix + 'Right'
-    }
     tiles.push({
       x: (startCol + i) * TILE_SIZE + TILE_HALF,
       y: y + TILE_HALF,
       width: TILE_SIZE,
-      tileType: tileType
+      tileType: prefix,
+      frame: 0
     })
   }
   return tiles
@@ -130,7 +121,21 @@ function buildPlatforms(
       prefix
     ))
   })
+  chooseFrames(platforms)
   return platforms
+}
+
+// Helper: open sides of a tile have their own frames, see ground() in tools/build_art.py
+function chooseFrames(platforms: PlatformData[]): void {
+  const taken = new Set(platforms.map((p) => p.x + ':' + p.y))
+  platforms.forEach((p) => {
+    const isTaken = (dx: number, dy: number): boolean => taken.has((p.x + dx * TILE_SIZE) + ':' + (p.y + dy * TILE_SIZE))
+    p.frame = (isTaken(0, -1) ? 1 : 0) +
+      (isTaken(-1, 0) || p.x < TILE_SIZE ? 0 : 2) +
+      (isTaken(1, 0) ? 0 : 4) +
+      // The ground goes on below the screen
+      (isTaken(0, 1) || p.y > GROUND_Y ? 0 : 8)
+  })
 }
 
 // Helper: build enemies from blueprint
@@ -173,7 +178,7 @@ function buildMovingPlatforms(
     width,
     height: MOVING_PLATFORM_THICKNESS,
     speed: row.speed,
-    tileType: prefix + 'Mid'
+    tileType: prefix
   }))
 }
 
@@ -229,7 +234,7 @@ export const LEVELS: LevelConfig[] = [
   // L1 — Grassland
   {
     id: LEVEL_1_ID,
-    name: 'Grassland',
+    name: 'Лес',
     bgColor: SKY_COLOR,
     backdrop: 'hills',
     music: 'music_grass',
@@ -246,7 +251,7 @@ export const LEVELS: LevelConfig[] = [
   // L2 — Underground
   {
     id: L2_ID,
-    name: 'Underground',
+    name: 'Пещера',
     bgColor: CAVE_COLOR,
     backdrop: 'cave',
     music: 'music_cave',
@@ -263,7 +268,7 @@ export const LEVELS: LevelConfig[] = [
   // L3 — Desert
   {
     id: L3_ID,
-    name: 'Desert',
+    name: 'Пустыня',
     bgColor: DESERT_COLOR,
     backdrop: 'desert',
     music: 'music_desert',
@@ -282,7 +287,7 @@ export const LEVELS: LevelConfig[] = [
   // L4 — Snow
   {
     id: L4_ID,
-    name: 'Snowy Peaks',
+    name: 'Снежные вершины',
     bgColor: SNOW_COLOR,
     backdrop: 'snow',
     music: 'music_snow',
@@ -301,7 +306,7 @@ export const LEVELS: LevelConfig[] = [
   // L5 — Castle
   {
     id: L5_ID,
-    name: 'Castle',
+    name: 'Замок',
     bgColor: CASTLE_COLOR,
     backdrop: 'castle',
     music: 'music_castle',

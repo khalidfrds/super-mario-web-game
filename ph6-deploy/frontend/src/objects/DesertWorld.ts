@@ -11,29 +11,22 @@ import {
   TILE_SIZE,
   CENTER_ORIGIN,
   SAND_SURFACE_Y,
-  QUICKSAND_TEXTURE,
   QUICKSAND_DEATH_DEPTH,
   QUICKSAND_FLOW_SPEED,
-  PYRAMID_WALL_TEXTURE,
-  PYRAMID_SLOPE_COLOR,
-  PYRAMID_SLOPE_W,
   PYRAMID_WALL_DEPTH,
   PYRAMID_WALL_MARGIN,
   PYRAMID_PIT_COLOR,
   PYRAMID_TILE_TINT,
   FOREGROUND_DEPTH,
   SECRET_FADE_PER_MS,
-  SLAB_TEXTURE,
   SLAB_HEIGHT,
   SLAB_SHAKE_MS,
   SLAB_GONE_MS,
   SLAB_FALL_SPEED,
-  DIAMOND_TEXTURE,
   DIAMOND_BOB_PX,
   DIAMOND_BOB_MS,
   DOOR_TILES,
   DOOR_OPEN_MS,
-  BOULDER_TEXTURE,
   BOULDER_RADIUS,
   BOULDER_HIT_RADIUS,
   BOULDER_DELAY_MS,
@@ -41,7 +34,8 @@ import {
   BOULDER_CATCH_UP_SPEED,
   BOULDER_CATCH_UP_DISTANCE,
   CHASE_RUMBLE_MS,
-  SAND_GRAIN_TEXTURE
+  SAND_GRAIN_TEXTURE,
+  ART_SCALE
 } from '../data/gameConfig'
 
 type ChaseState = 'waiting' | 'starting' | 'rolling' | 'stuck'
@@ -61,7 +55,8 @@ class Slab extends Phaser.Physics.Arcade.Sprite {
   private readonly homeY: number = SAND_SURFACE_Y + SLAB_HEIGHT * CENTER_ORIGIN
 
   constructor(scene: Phaser.Scene, x: number) {
-    super(scene, x, SAND_SURFACE_Y + SLAB_HEIGHT * CENTER_ORIGIN, SLAB_TEXTURE)
+    super(scene, x, SAND_SURFACE_Y + SLAB_HEIGHT * CENTER_ORIGIN, 'slab')
+    this.setScale(ART_SCALE)
     this.homeX = x
     scene.add.existing(this)
   }
@@ -148,8 +143,8 @@ export class DesertWorld {
 
     this.createPyramid()
     data.quicksand.forEach((pit) => {
-      this.pools.push(scene.add.tileSprite(pit.fromX, SAND_SURFACE_Y, pit.toX - pit.fromX, TILE_SIZE, QUICKSAND_TEXTURE)
-        .setOrigin(0).setDepth(FOREGROUND_DEPTH))
+      this.pools.push(scene.add.tileSprite(pit.fromX, SAND_SURFACE_Y, pit.toX - pit.fromX, TILE_SIZE, 'quicksand')
+        .setOrigin(0).setTileScale(ART_SCALE).setDepth(FOREGROUND_DEPTH))
     })
 
     this.slabs = scene.physics.add.staticGroup()
@@ -157,25 +152,25 @@ export class DesertWorld {
 
     for (let row = 0; row < DOOR_TILES; row++) {
       this.door.push(scene.add.image(
-        data.doorX, SAND_SURFACE_Y - TILE_SIZE * (row + CENTER_ORIGIN), 'castleCenter'
-      ).setTint(PYRAMID_TILE_TINT))
+        data.doorX, SAND_SURFACE_Y - TILE_SIZE * (row + CENTER_ORIGIN), 'gate'
+      ).setScale(ART_SCALE).setTint(PYRAMID_TILE_TINT))
     }
     // Reaches far above the screen, so it cannot be jumped over from a block either
     this.doorBlock = scene.add.zone(data.doorX, SAND_SURFACE_Y - GAME_HEIGHT, TILE_SIZE, GAME_HEIGHT * 2)
     scene.physics.add.existing(this.doorBlock, true)
 
     this.secretCover = this.createSecretCover()
-    this.diamond = scene.add.image(data.treasureX, data.treasureY, DIAMOND_TEXTURE)
-    this.boulder = scene.add.image(data.boulderFromX, SAND_SURFACE_Y - BOULDER_RADIUS, BOULDER_TEXTURE)
-      .setDepth(FOREGROUND_DEPTH).setVisible(false)
+    this.diamond = scene.add.image(data.treasureX, data.treasureY, 'diamond').setScale(ART_SCALE)
+    this.boulder = scene.add.image(data.boulderFromX, SAND_SURFACE_Y - BOULDER_RADIUS, 'boulder')
+      .setScale(ART_SCALE).setDepth(FOREGROUND_DEPTH).setVisible(false)
 
     this.fallingSand = scene.add.particles(0, 0, SAND_GRAIN_TEXTURE, {
       x: { min: 0, max: GAME_WIDTH }, y: 0, speedY: { min: 160, max: 320 }, lifespan: 2000,
       frequency: 25, scale: { min: 0.5, max: 1.4 }, emitting: false
     }).setScrollFactor(0).setDepth(FOREGROUND_DEPTH)
-    this.debris = scene.add.particles(0, 0, SAND_GRAIN_TEXTURE, {
+    this.debris = scene.add.particles(0, 0, 'dust', {
       speed: { min: 80, max: 260 }, angle: { min: 200, max: 340 }, gravityY: 700, lifespan: 700,
-      scale: { min: 1, max: 3 }, emitting: false
+      scale: { min: 0.08, max: 0.3 }, emitting: false
     }).setDepth(FOREGROUND_DEPTH)
   }
 
@@ -214,7 +209,7 @@ export class DesertWorld {
     this.clock += delta
     const body = this.player.body as Phaser.Physics.Arcade.Body
 
-    this.pools.forEach((pool) => { pool.tilePositionX += QUICKSAND_FLOW_SPEED * delta / 1000 })
+    this.pools.forEach((pool) => { pool.tilePositionX += QUICKSAND_FLOW_SPEED / ART_SCALE * delta / 1000 })
     if (this.isInQuicksand() && body.bottom > SAND_SURFACE_Y + QUICKSAND_DEATH_DEPTH) { this.player.die() }
 
     this.slabs.getChildren().forEach((slab) => { (slab as Slab).updateSlab(delta) })
@@ -250,7 +245,9 @@ export class DesertWorld {
   private updateChase(delta: number): void {
     if (this.chase === 'waiting') {
       this.diamond.y = this.data.treasureY + Math.sin(this.clock / DIAMOND_BOB_MS) * DIAMOND_BOB_PX
-      if (Phaser.Geom.Rectangle.Overlaps(this.diamond.getBounds(), this.player.getBounds())) { this.takeTreasure() }
+      const body = this.player.body as Phaser.Physics.Arcade.Body
+      const hitbox = new Phaser.Geom.Rectangle(body.x, body.y, body.width, body.height)
+      if (Phaser.Geom.Rectangle.Overlaps(this.diamond.getBounds(), hitbox)) { this.takeTreasure() }
       return
     }
     if (!this.isChasing()) { return }
@@ -333,19 +330,18 @@ export class DesertWorld {
     const { insideFromX, insideToX } = this.data
     this.scenery.push(this.scene.add.tileSprite(
       insideFromX, -PYRAMID_WALL_MARGIN, insideToX - insideFromX, GAME_HEIGHT + PYRAMID_WALL_MARGIN * 2,
-      PYRAMID_WALL_TEXTURE
-    ).setOrigin(0).setDepth(PYRAMID_WALL_DEPTH))
+      'pyramidWall'
+    ).setOrigin(0).setTileScale(ART_SCALE).setDepth(PYRAMID_WALL_DEPTH))
     // Pits look bottomless
     this.scenery.push(this.scene.add.rectangle(
       insideFromX, SAND_SURFACE_Y, insideToX - insideFromX, TILE_SIZE + PYRAMID_WALL_MARGIN, PYRAMID_PIT_COLOR
     ).setOrigin(0).setDepth(PYRAMID_WALL_DEPTH))
 
     // Outer slopes on both sides
-    const slopes = this.scene.add.graphics().setDepth(PYRAMID_WALL_DEPTH)
-    slopes.fillStyle(PYRAMID_SLOPE_COLOR)
-    slopes.fillTriangle(insideFromX - PYRAMID_SLOPE_W, GAME_HEIGHT, insideFromX, GAME_HEIGHT, insideFromX, 0)
-    slopes.fillTriangle(insideToX + PYRAMID_SLOPE_W, GAME_HEIGHT, insideToX, GAME_HEIGHT, insideToX, 0)
-    this.scenery.push(slopes)
+    this.scenery.push(
+      this.scene.add.image(insideFromX, 0, 'pyramidSlope').setOrigin(1, 0).setScale(ART_SCALE).setDepth(PYRAMID_WALL_DEPTH),
+      this.scene.add.image(insideToX, 0, 'pyramidSlope').setOrigin(0).setScale(ART_SCALE).setFlipX(true).setDepth(PYRAMID_WALL_DEPTH)
+    )
 
     ;(this.platforms.getChildren() as Tile[]).forEach((tile) => {
       if (tile.x > insideFromX && tile.x < insideToX) { tile.setTint(PYRAMID_TILE_TINT) }
@@ -356,8 +352,8 @@ export class DesertWorld {
   private createSecretCover(): Phaser.GameObjects.Container {
     const { fromX, toX, topY } = this.data.secret
     const height = SAND_SURFACE_Y - topY
-    const stone = this.scene.add.tileSprite(0, 0, toX - fromX, height, 'sandCenter')
-      .setOrigin(0).setTint(PYRAMID_TILE_TINT)
+    const stone = this.scene.add.tileSprite(0, 0, toX - fromX, height, 'sandFill')
+      .setOrigin(0).setTileScale(ART_SCALE).setTint(PYRAMID_TILE_TINT)
     const crack = this.scene.add.graphics()
     crack.lineStyle(3, 0x3a281c)
     crack.lineBetween(30, 40, 42, 66).lineBetween(42, 66, 28, 88).lineBetween(28, 88, 38, 116).lineBetween(42, 66, 56, 74)

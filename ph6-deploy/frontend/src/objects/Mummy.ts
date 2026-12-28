@@ -1,12 +1,9 @@
 // src/objects/Mummy.ts
-// Walks like a goomba. When stomped it unwraps and runs away in its shorts
+// Gopher wrapped as a mummy. When stomped it unwraps and runs away in its shorts
 
 import Phaser from 'phaser'
 import { Goomba } from './Goomba'
 import {
-  MUMMY_TEXTURE,
-  MUMMY_BARE_TEXTURE,
-  MUMMY_ANIMATION,
   MUMMY_BODY_W,
   MUMMY_BODY_H,
   MUMMY_FLEE_PX,
@@ -18,15 +15,14 @@ import {
 
 export class Mummy extends Goomba {
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, MUMMY_TEXTURE, MUMMY_ANIMATION)
-    ;(this.body as Phaser.Physics.Arcade.Body).setSize(MUMMY_BODY_W, MUMMY_BODY_H, true)
+    super(scene, x, y, 'gopher', MUMMY_BODY_W, MUMMY_BODY_H)
   }
 
   stomp(): void {
     if (this.currentState === 'dead') { return }
     this.currentState = 'dead'
-    this.stop()
-    this.setTexture(MUMMY_BARE_TEXTURE)
+    // This frame looks to the right, where the gopher runs
+    this.stop().setFrame(2).setFlipX(false)
     this.setVelocity(0, 0)
     ;(this.body as Phaser.Physics.Arcade.Body).enable = false
 
